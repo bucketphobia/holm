@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { canSeeApp, inGroups, sectionsFor } from '../src/lib/server/appAccess.js';
+import { canSeeApp, inGroups, sectionsFor, groupsError } from '../src/lib/server/appAccess.js';
 
 const alice = { username: 'alice', groups: ['family'] };
 const bob = { username: 'bob', groups: ['arr', 'admins'] };
@@ -86,4 +86,35 @@ test('sections: with groups, only members get them; anyone else gets no slides o
 test('sections: with auth off the guest has no groups, so a section with groups is hidden', () => {
 	const config = { onboarding: { enabled: true, groups: ['family'], slides }, privacy: { enabled: true, groups: ['family'] }, changelog: { groups: ['admins'] } };
 	assert.deepEqual(sectionsFor(config, guest), { onboarding: { enabled: false }, privacy: { enabled: false }, changelog: { enabled: false } });
+});
+
+test('one group name on its own is that group, not everyone', () => {
+	assert.equal(inGroups('admins', bob), true);
+	assert.equal(inGroups('admins', alice), false);
+	assert.equal(inGroups('admins', null), false);
+	assert.equal(canSeeApp({ id: 'sonarr', groups: 'arr' }, bob), true);
+	assert.equal(canSeeApp({ id: 'sonarr', groups: 'arr' }, alice), false);
+	assert.deepEqual(sectionsFor({ changelog: { groups: 'admins' } }, alice).changelog, { enabled: false });
+});
+
+test('groupsError: a list of names, one name, or none is fine everywhere', () => {
+	const config = {
+		onboarding: { groups: ['family'] },
+		privacy: { groups: 'family' },
+		changelog: { groups: [] },
+		update_check: {},
+		integrations: { github: { groups: 'admins' }, immich: { groups: ['family', 'admins'] }, plane: {} }
+	};
+	assert.equal(groupsError(config, [{ id: 'a', groups: 'arr' }, { id: 'b', groups: ['arr'] }, { id: 'c' }]), null);
+	assert.equal(groupsError({}, []), null);
+});
+
+test('groupsError: anything else is refused, naming where', () => {
+	for (const bad of [null, 5, true, { admins: true }, '', '  ', [''], ['admins', 3], [null]]) {
+		assert.match(groupsError({ integrations: { github: { groups: bad } } }), /^integrations\.github\.groups must be/, JSON.stringify(bad));
+	}
+	assert.match(groupsError({}, [{ id: 'sonarr', groups: 7 }]), /^apps \(sonarr\)\.groups must be/);
+	for (const key of ['onboarding', 'privacy', 'changelog', 'update_check']) {
+		assert.match(groupsError({ [key]: { groups: { a: 1 } } }), new RegExp(`^${key}\\.groups must be`), key);
+	}
 });

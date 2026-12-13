@@ -2,7 +2,7 @@
 
 Everything is in a single `config.yml`, found at `CONFIG_PATH` (default `config.yml` in the working directory; `/app/config.yml` in the image). [`config.minimal.yml`](../config.minimal.yml) is the smallest working config, [`config.example.yml`](../config.example.yml) is an annotated example of everything, [`config.demo.yml`](../config.demo.yml) runs the demo with no sign-in, and the [reference table](#reference) below lists every key.
 
-**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value) makes every request fail with the reason in the log until it's fixed.
+**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value, a `groups` that isn't a list of names or one name) makes every request fail with the reason in the log until it's fixed.
 
 **Failing closed.** Holm refuses to start, and logs why, when the config is missing or unreadable, isn't valid YAML, names an unset or empty `${VAR}`, when `HOLM_SECRET_KEY` is malformed, or when the data directory isn't writable. That directory holds the database and, without `HOLM_SECRET_KEY`, the key file, so it must be writable even with `database.enabled: false` unless you set `HOLM_SECRET_KEY`. It never falls back to defaults with sign-in off.
 
@@ -123,7 +123,7 @@ Ctrl/⌘-click always opens the app in a new tab. Any other value opens the app,
 
 ### Who sees an app
 
-Give an app `groups:` to show it only to users in at least one of those OIDC groups. An app without `groups` is shown to everyone.
+Give an app `groups:` to show it only to users in at least one of those OIDC groups. An app without `groups` is shown to everyone. One name on its own (`groups: arr`) is a list of one, and `groups: []` still shows the app to everyone; anything else, such as an empty `groups:`, an empty name, a number or a mapping, is rejected like bad YAML, with the reason in the log. The same goes for every other `groups:`.
 
 ```yaml
   - id: sonarr
@@ -133,7 +133,7 @@ Give an app `groups:` to show it only to users in at least one of those OIDC gro
     groups: ["arr"]
 ```
 
-The server drops apps a user can't see before the page reaches the browser, so their tiles and URLs never reach it. This covers the app grid only. Integrations aren't covered by `groups:`: every enabled integration is still listed to every signed-in user, with its URL, and anyone can connect it. With auth disabled everyone is a guest with no groups, so every app with `groups:` disappears. Groups come from the provider's `groups` claim (add the `groups` scope; Authentik includes it in `profile`) and are read at login, so a group change applies the next time the user signs in.
+The server drops apps a user can't see before the page reaches the browser, so their tiles and URLs never reach it. Integrations take their own `groups:` ([integrations.md](integrations.md)); an app's never carry over to the integration with the same id. With auth disabled everyone is a guest with no groups, so every app with `groups:` disappears. Groups come from the provider's `groups` claim (add the `groups` scope; Authentik includes it in `profile`) and are read at login, so a group change applies the next time the user signs in.
 
 `admin_only: true` and the `admin_groups` / `admin_usernames` settings are gone. An app that still has `admin_only: true` and no `groups` is hidden from everyone, with a warning in the log; replace it with something like `groups: ["admins"]`.
 
@@ -445,6 +445,7 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `search.transparency` | `theme` \| `solid` | `theme` | yes | How see-through the bar and its results are. `theme` follows Configure → Appearance → Transparency on every theme; `solid` keeps the bar solid whatever Transparency says. The default for everyone; each person can override it in Configure → Widgets → Search. Any other value is rejected like bad YAML |
 | `search.hints` | `rotating` \| `still` | `rotating` | yes | The hints in the empty bar: typed out in turn, or the first one kept still. The default for everyone; each person can override it in Configure → Widgets → Search → Hints. Any other value is rejected like bad YAML |
 | `integrations.<id>.enabled` | bool | on when the block exists | yes | `false` hides it; so does leaving the block out |
+| `integrations.<id>.groups` | list or name | everyone | yes | Only these OIDC groups get it: listed, connected, searched, in widgets. Not taken from the app with the same id. See [integrations.md](integrations.md) |
 | `integrations.<id>.name` / `shortcut` / `tip` | string | adapter's | yes | Display name, `!scope`, a hint on the connect card |
 | `integrations.<id>.default_url` | URL | none | yes | Pins the server URL for every user. Set it for every integration |
 | `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders |
@@ -460,9 +461,9 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `wallpapers.resize` | URL template \| `wsrv` \| `none` | `wsrv` for the built-in set, else `none` | yes | A resizer with `{width}` and `{url}` (or `{file}` with `path`); `wsrv` is the public wsrv.nl, `url` only. Holm serves the original when it fails |
 | `weather.enabled` | bool | `false` | yes | Users set their own location |
 | `onboarding.enabled` / `welcome_text` / `services` / `slides` | | off | yes | Needs `auth.enabled: true`. See [Onboarding](#onboarding) |
-| `onboarding.groups` / `privacy.groups` / `changelog.groups` | list | everyone | yes | Only these OIDC groups see it. See [Groups](#groups-for-onboarding-privacy-and-whats-new) |
+| `onboarding.groups` / `privacy.groups` / `changelog.groups` | list or name | everyone | yes | Only these OIDC groups see it. See [Groups](#groups-for-onboarding-privacy-and-whats-new) |
 | `privacy.enabled` / `last_updated` / `file` / `sections` | | off | yes | `file` is relative to `config.yml` |
 | `security.frame_ancestors` | list of origins | none | yes | Pages allowed to show Holm in a frame. See [Embedding](#embedding-holm-in-another-page) |
 | `tips.*` | | | | Accepted, no effect in this release |
 | `changelog.enabled` | bool | `true` | yes | The "What's new" dialog after an update |
-| `update_check.enabled` / `groups` | bool / list | `true` / everyone | yes | Asks GitHub every 6 hours for a newer release and shows it in Configure. See [Update notice](#update-notice) |
+| `update_check.enabled` / `groups` | bool / list or name | `true` / everyone | yes | Asks GitHub every 6 hours for a newer release and shows it in Configure. See [Update notice](#update-notice) |

@@ -24,7 +24,7 @@ export async function widgetFeed(hook, { cookies, url, fetch }, sortKey) {
 	const timeZone = validZone(tz) ? tz : 'UTC';
 
 	const sources = [];
-	for (const { adapter, availableSurfaces } of getRegistry()) {
+	for (const { adapter, availableSurfaces } of getRegistry(user)) {
 		if (!adapter[hook] || !availableSurfaces.includes('widgets')) continue;
 		const conn = await getConnection(user.username, adapter.id);
 		if (conn?.connected && conn.surfaces?.widgets === true) sources.push({ adapter, conn });

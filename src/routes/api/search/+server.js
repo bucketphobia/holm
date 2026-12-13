@@ -49,7 +49,7 @@ export async function POST({ cookies, url, request, fetch }) {
 		return json({ error: 'provider must look like "<integration>:<provider>"' }, { status: 400 });
 	}
 
-	const adapter = getAdapter(integrationId);
+	const adapter = getAdapter(integrationId, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 
 	const searchProvider = adapter.searchProviders?.[providerKey];
@@ -70,7 +70,7 @@ export async function POST({ cookies, url, request, fetch }) {
 	let timer;
 	try {
 		const pending = searchProvider.query({
-			...(await adapterContext(user.username, adapter, conn)),
+			...(await adapterContext(user, adapter, conn)),
 			config: conn.config,
 			query,
 			limit,

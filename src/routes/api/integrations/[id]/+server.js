@@ -22,7 +22,7 @@ export async function PUT({ cookies, url, request, params, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 
 	const body = await readJson(request);
@@ -65,7 +65,7 @@ export async function PUT({ cookies, url, request, params, fetch }) {
 	// A new connection can connect others too (Jellyfin → Seerr), as a
 	// sign-in does; saving an existing one (a surface toggle) doesn't.
 	if (!existing?.connected) {
-		await autoConnect(user.username, withDeadline(fetch, 5000), { signedIn: adapter.id }).catch(() => {});
+		await autoConnect(user, withDeadline(fetch, 5000), { signedIn: adapter.id }).catch(() => {});
 	}
 
 	return json({
@@ -84,7 +84,7 @@ export async function DELETE({ cookies, url, params, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 
 	// Revoke the upstream session too (e.g. a Quick Connect token), best
@@ -107,7 +107,7 @@ export async function DELETE({ cookies, url, params, fetch }) {
 	} else {
 		await deleteConnection(user.username, adapter.id);
 	}
-	await disconnectLinked(user.username, adapter.id);
+	await disconnectLinked(user, adapter.id);
 	return json({ ok: true });
 }
 
