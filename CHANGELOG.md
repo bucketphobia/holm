@@ -19,6 +19,8 @@ pull request renames that heading to the version and date.
 - **New:** Add your own integrations from a folder set by `integrations_dir`, marked Custom in Configure. ([#141](https://github.com/man15h/holm/pull/141))
 - **New:** App search results show their tags. ([#140](https://github.com/man15h/holm/pull/140))
 - **New:** Navidrome albums and playlists open a detail view with their songs; with the player on, a click on a song plays from there, and the player is a smaller pill with a progress ring at the bottom middle. ([#153](https://github.com/man15h/holm/pull/153))
+- **New:** A red dot on Settings while a newer Holm is out. ([#159](https://github.com/man15h/holm/pull/159))
+- **New:** Choose where the page sits (top, center or bottom), and turn off the greeting or photo credit. ([#159](https://github.com/man15h/holm/pull/159))
 - **Improved:** Search shows your own results first, with less noise from elsewhere. ([#147](https://github.com/man15h/holm/pull/147))
 - **Improved:** A rejected key says so in search, with a Configure button. ([#140](https://github.com/man15h/holm/pull/140))
 - **Improved:** "More in" opens the app's own search for what you typed. ([#140](https://github.com/man15h/holm/pull/140))
@@ -27,12 +29,16 @@ pull request renames that heading to the version and date.
 - **Improved:** Holm uses the device's own font by default; `branding.font.family` still sets another. ([#148](https://github.com/man15h/holm/pull/148))
 - **Improved:** Custom integrations get one name per thing in result types and details. ([#152](https://github.com/man15h/holm/pull/152))
 - **Improved:** Clearer text: one type scale, steadier weights, no all-caps labels. ([#154](https://github.com/man15h/holm/pull/154))
-- **Improved:** The account button is round and matches its menu, and dialogs share the same glass. Integration menus hover cleanly, and Connect matches Connected. ([#156](https://github.com/man15h/holm/pull/156))
+- **Improved:** Dialogs share the same glass. Integration menus hover cleanly, and Connect matches Connected. ([#156](https://github.com/man15h/holm/pull/156))
+- **Improved:** A calmer main page: clock on top, daily photos with credits, cleaner corners. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** Configure regrouped, with a Profile and an About tab showing what's new. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** Search reads cleaner: no repeated headings, quieter details, Open no longer shouts. ([#159](https://github.com/man15h/holm/pull/159))
 - **Fixed:** Daily rotation shows each day's new wallpaper on large screens too. ([#139](https://github.com/man15h/holm/pull/139))
 - **Fixed:** The calendar line says when the calendar can't be reached. ([#140](https://github.com/man15h/holm/pull/140))
 - **Fixed:** Login keeps working after the sign-in provider changes its keys; no restart needed. ([#145](https://github.com/man15h/holm/pull/145))
 - **Fixed:** Checklists keep spaces round italics; Memos, CalDAV and Linkwarden icons show on dark. ([#154](https://github.com/man15h/holm/pull/154))
 - **Fixed:** Memos, Calendar and Linkwarden icons show on their tiles again in the Dynamic theme, and the Memos scope chip reads on the resting search bar. ([#155](https://github.com/man15h/holm/pull/155))
+- **Fixed:** A failed sign-in shows a proper page with a way back. ([#159](https://github.com/man15h/holm/pull/159))
 
 ## 0.12.0 — 2026-11-05
 
