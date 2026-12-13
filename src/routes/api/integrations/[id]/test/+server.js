@@ -19,7 +19,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 
 	let body;

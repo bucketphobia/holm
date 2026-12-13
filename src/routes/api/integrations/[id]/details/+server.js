@@ -17,7 +17,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 	if (!adapter.details) return json({ error: 'No details for this integration' }, { status: 404 });
 
@@ -35,7 +35,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 
 	try {
 		const details = await adapter.details({
-			...(await adapterContext(user.username, adapter, conn)),
+			...(await adapterContext(user, adapter, conn)),
 			config: conn.config,
 			params: body?.params && typeof body.params === 'object' ? body.params : {},
 			fetch: withDeadline(fetch, DETAILS_TIMEOUT_MS)

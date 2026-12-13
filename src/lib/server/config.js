@@ -5,7 +5,7 @@ import { marked } from 'marked';
 import pkg from '../../../package.json' with { type: 'json' };
 const APP_VERSION = pkg.version;
 import { getBrandColor } from './brandColors.js';
-import { canSeeApp, canSeeSection, sectionsFor } from './appAccess.js';
+import { canSeeApp, canSeeSection, sectionsFor, groupsError } from './appAccess.js';
 import { latestRelease, updateFor } from './updateCheck.js';
 import { substituteEnvVars } from './envVars.js';
 import { searchOnFocusError } from '../searchOnFocus.js';
@@ -51,7 +51,7 @@ function loadConfig() {
 		throw new Error(`${configPath} must be a YAML mapping of settings`);
 	}
 	const config = substituteEnvVars(parsed);
-	const invalid = searchOnFocusError(config.search) || searchLookError(config.search) || themeBackgroundError(config.branding) || wallpapersError(config.wallpapers) || healthError(config, flatApps(config.apps));
+	const invalid = searchOnFocusError(config.search) || searchLookError(config.search) || themeBackgroundError(config.branding) || wallpapersError(config.wallpapers) || healthError(config, flatApps(config.apps)) || groupsError(config, flatApps(config.apps));
 	if (invalid) throw new Error(`Invalid setting in ${configPath}: ${invalid}`);
 	_config = config;
 	return _config;

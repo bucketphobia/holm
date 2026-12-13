@@ -5,7 +5,7 @@ import {
 	deleteIntegrationRow
 } from '../db.js';
 import { encryptConfig, decryptConfig } from '../secrets.js';
-import { getAdapter, getOperatorDefaults, getRegistry } from './index.js';
+import { getEnabledAdapter, getOperatorDefaults, getRegistry } from './index.js';
 import { applyOperatorUrls } from './urlPolicy.js';
 import { parseSurfaces, sharedConnection } from './shared.js';
 
@@ -30,7 +30,7 @@ function rowToConnection(row) {
 
 // On every account of a connection that holds several.
 function withOperatorUrls(id, config) {
-	const adapter = getAdapter(id);
+	const adapter = getEnabledAdapter(id);
 	const operator = getOperatorDefaults(id);
 	const out = applyOperatorUrls(adapter, operator, config);
 	if (Array.isArray(out.accounts)) out.accounts = out.accounts.map((a) => applyOperatorUrls(adapter, operator, a));
@@ -40,7 +40,7 @@ function withOperatorUrls(id, config) {
 // A shared integration's config is the operator's; its row holds only the
 // user's switches.
 function shared(integrationId, row) {
-	const adapter = getAdapter(integrationId);
+	const adapter = getEnabledAdapter(integrationId);
 	if (!adapter?.shared) return null;
 	return sharedConnection(adapter, getOperatorDefaults(integrationId), row);
 }
@@ -50,10 +50,14 @@ export async function getConnection(username, integrationId) {
 	return shared(integrationId, row) || rowToConnection(row);
 }
 
-export async function listConnections(username) {
-	const rows = await listIntegrationRows(username);
-	const out = rows.map(rowToConnection).filter((c) => !getAdapter(c.integrationId)?.shared);
-	for (const { adapter } of getRegistry()) {
+// The connections of the integrations `user` may use. A saved one they
+// can't use any more stays in the database, left out here.
+export async function listConnections(user) {
+	const registry = getRegistry(user);
+	const usable = new Set(registry.map((e) => e.adapter.id));
+	const rows = (await listIntegrationRows(user.username)).filter((r) => usable.has(r.integration_id));
+	const out = rows.map(rowToConnection).filter((c) => !getEnabledAdapter(c.integrationId)?.shared);
+	for (const { adapter } of registry) {
 		if (adapter.shared) out.push(shared(adapter.id, rows.find((r) => r.integration_id === adapter.id)));
 	}
 	return out;
