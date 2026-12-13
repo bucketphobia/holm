@@ -8,7 +8,7 @@ Every shot is the whole window at a 14-inch MacBook Pro's size (1512×982), and 
 <img src="groups-ana.jpg" width="100%" alt="Ana's start page on the same Holm: Ana isn't in the media group, so Jellyfin and Seerr aren't there">
 <sub>Sam is in the media group, Ana isn't: Ana's page leaves those apps out</sub>
 
-<img src="configure.jpg" width="100%" alt="Configure, Appearance: theme, transparency and icon style, the page position, and the wallpaper picker">
+<img src="configure.jpg" width="100%" alt="Configure, Appearance: theme, transparency and icon style, the page position, and the Wallpaper card's two switches">
 <sub>Each person picks their theme and wallpaper</sub>
 
 <img src="looks-dark.jpg" width="100%" alt="The start page dark and frosted, with colored icons over a wallpaper">

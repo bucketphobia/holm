@@ -186,7 +186,7 @@ search:
   name: "Google"                              # Shown as subtitle in the search dropdown
   icon: "di:google"                           # Icon prefix (di:, si:, or full URL)
   # on_focus: top                            # Desktop: top (bar slides up) or in_place; each person can override it
-  # transparency: theme                      # theme (follows Glass) or solid; each person can override it
+  # transparency: theme                      # theme (follows Transparency) or solid; each person can override it
   # hints: rotating                          # rotating (typed out in turn) or still; each person can override it
 
 # ── Integrations ────────────────────────────────────────────
@@ -241,7 +241,7 @@ integrations:
     # tip: "Find your API key under Account settings"   # Optional hint on the connect card
     surfaces:                                 # Which surfaces this instance is allowed to power
       search: true                            # Photo search in the search bar
-      widgets: false                          # Navidrome's player, the Calendar's reminders and upcoming events
+      widgets: false                          # Navidrome's player, the Calendar's reminders
   paperless:
     enabled: true
     name: "Paperless"
@@ -502,8 +502,8 @@ changelog:
   enabled: true                # false turns the dialog off for everyone
 
 # ── Update notice ───────────────────────────────────────────
-# Holm's server asks GitHub for the latest release at most every 6 hours and
-# Configure shows "vX.Y.Z available" when there's a newer one.
+# Holm's server asks GitHub for the latest release at most every 6 hours; when
+# there's a newer one, Settings gets a red dot and About says "Version X is available".
 update_check:
   enabled: true                # false = never ask GitHub
 
