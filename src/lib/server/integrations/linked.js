@@ -1,6 +1,6 @@
 // Integrations that sign in through another one (Seerr through Jellyfin or
-// Plex). An adapter opts in with `linkedTo` (the ids it can borrow a
-// connection from) and `connectFromLinked`. Holm then connects it for the user
+// Plex). An adapter opts in with `linked.to` (the ids it can borrow a
+// connection from) and `linked.connect`. Holm then connects it for the user
 // without asking, and hands it the linked configs on every call so it can
 // renew its own session.
 
@@ -22,7 +22,7 @@ const failedAt = new Map();
 export async function linkedConfigs(username, adapter, config, fresh = {}) {
 	const out = {};
 	if (!matchesOperator(adapter, config)) return out;
-	for (const id of adapter.linkedTo || []) {
+	for (const id of adapter.linked?.to || []) {
 		if (fresh[id]) {
 			out[id] = fresh[id];
 			continue;
@@ -38,7 +38,7 @@ export async function linkedConfigs(username, adapter, config, fresh = {}) {
  * renewed config (e.g. a fresh session) without touching the user's surfaces.
  */
 export async function adapterContext(username, adapter, conn, config = conn?.config) {
-	if (!adapter.linkedTo) return {};
+	if (!adapter.linked) return {};
 	return {
 		linked: await linkedConfigs(username, adapter, config),
 		saveConfig: (config) => upsertConnection(username, adapter.id, { config, surfaces: conn?.surfaces || { search: true } })
@@ -55,9 +55,9 @@ export async function adapterContext(username, adapter, conn, config = conn?.con
  */
 export async function autoConnect(username, fetch, { fresh = {}, signedIn = null } = {}) {
 	for (const { adapter, operator } of getRegistry()) {
-		if (!adapter.connectFromLinked) continue;
+		if (!adapter.linked?.connect) continue;
 		const key = `${username}\n${adapter.id}`;
-		const justLinked = !!signedIn && (adapter.linkedTo || []).includes(signedIn);
+		const justLinked = !!signedIn && (adapter.linked?.to || []).includes(signedIn);
 		if (!justLinked && Date.now() - (failedAt.get(key) || 0) < RETRY_AFTER_MS) continue;
 		const existing = await getConnection(username, adapter.id);
 		if (existing?.connected || (existing && !justLinked)) continue;
@@ -73,7 +73,7 @@ export async function autoConnect(username, fetch, { fresh = {}, signedIn = null
 		if (!Object.keys(linked).length) continue;
 
 		try {
-			const connected = await adapter.connectFromLinked({ config, linked, fetch });
+			const connected = await adapter.linked.connect({ config, linked, fetch });
 			if (connected && !connected.error) {
 				const surfaces = existing && Object.keys(existing.surfaces || {}).length ? existing.surfaces : { search: true };
 				await upsertConnection(username, adapter.id, { config: connected, surfaces });
@@ -95,7 +95,7 @@ export async function autoConnect(username, fetch, { fresh = {}, signedIn = null
  */
 export async function disconnectLinked(username, linkedId) {
 	for (const { adapter } of getRegistry()) {
-		if (!adapter.connectFromLinked || !(adapter.linkedTo || []).includes(linkedId)) continue;
+		if (!adapter.linked?.connect || !adapter.linked.to.includes(linkedId)) continue;
 		const conn = await getConnection(username, adapter.id);
 		if (conn?.connected && conn.config?.via === linkedId) await deleteConnection(username, adapter.id);
 	}
@@ -104,7 +104,7 @@ export async function disconnectLinked(username, linkedId) {
 /**
  * The linked integrations that can really sign this one in, for the cards'
  * wording (Seerr on Plex: only Plex). Asks the operator's server, cached; if
- * it can't tell, all of `linkedTo`.
+ * it can't tell, all of `linked.to`.
  */
 const VIA_TTL_MS = 10 * 60 * 1000;
 // A Seerr that didn't answer is asked again sooner, and not on every load.
@@ -112,24 +112,24 @@ const VIA_RETRY_MS = 60 * 1000;
 const viaCache = new Map();
 
 export async function linkedVia(adapter, operator, fetch) {
-	if (!adapter.linkedVia) return adapter.linkedTo || null;
+	if (!adapter.linked?.via) return adapter.linked?.to || null;
 	const config = {};
 	for (const field of adapter.configSchema || []) {
 		if (field.fromOperatorDefault && operator?.[field.fromOperatorDefault]) {
 			config[field.key] = String(operator[field.fromOperatorDefault]);
 		}
 	}
-	if (!config.url) return adapter.linkedTo;
+	if (!config.url) return adapter.linked.to;
 	const hit = viaCache.get(adapter.id);
 	if (hit && hit.url === config.url && hit.at > Date.now() - hit.ttl) return hit.ids;
 	let ids = null;
 	try {
-		ids = await adapter.linkedVia({ config, fetch });
+		ids = await adapter.linked.via({ config, fetch });
 	} catch {
 		/* unreachable: keep the general wording */
 	}
 	const known = Array.isArray(ids);
-	if (!known) ids = adapter.linkedTo;
+	if (!known) ids = adapter.linked.to;
 	viaCache.set(adapter.id, { url: config.url, at: Date.now(), ids, ttl: known ? VIA_TTL_MS : VIA_RETRY_MS });
 	return ids;
 }

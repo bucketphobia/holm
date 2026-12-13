@@ -68,11 +68,11 @@ export async function POST({ cookies, url, request, params, fetch }) {
 		// Jellyfin or Plex) does that first, so reconnecting needs no code.
 		// Its own deadline, so a slow attempt leaves the code fallback its full 8 s.
 		let linked = {};
-		if (adapter.connectFromLinked) {
+		if (adapter.linked?.connect) {
 			({ linked } = await adapterContext(user.username, adapter, null, config));
 			if (Object.keys(linked).length) {
-				const connected = await adapter
-					.connectFromLinked({ config, linked, fetch: withDeadline(fetch, STEP_TIMEOUT_MS) })
+				const connected = await adapter.linked
+					.connect({ config, linked, fetch: withDeadline(fetch, STEP_TIMEOUT_MS) })
 					.catch(() => null);
 				// The linked account was accepted but Seerr has no user for it:
 				// a code would fail the same way.

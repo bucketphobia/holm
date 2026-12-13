@@ -26,8 +26,8 @@ branding:
   logo: "/icons/logo.svg"
   favicon: "/icons/favicon.svg"
   font:
-    family: "JetBrains Mono"
-    url: null   # JetBrains Mono is bundled; set a stylesheet URL only for another font
+    family: null   # null = the device's own font; or a name, e.g. "JetBrains Mono"
+    url: null      # JetBrains Mono is bundled; set a stylesheet URL only for another font
   theme_color: "#09090b"
 ```
 
@@ -50,9 +50,10 @@ auth:
 
 Secrets use `${ENV_VAR}` syntax, substituted at load, so they stay out of the file. Session cookies are HMAC-signed with a key derived from Holm's master key (`HOLM_SECRET_KEY` or the key file) and expire after 30 days; groups are read at sign-in. The cookies are `Secure`, so sign-in needs Holm served over HTTPS (or `localhost`).
 
-Any OIDC provider works. Two details trip people up:
+Any OIDC provider works. Three details trip people up:
 
 - **The issuer must match the provider's exactly.** Copy it from the provider's `/.well-known/openid-configuration`. Holm retries once with or without a trailing slash. If discovery still fails, clicking Sign in shows a "Sign-in is unavailable" page and the server log has the reason.
+- **Changing the provider's settings needs no restart.** Holm looks the provider's settings up on the first login and keeps them. When a login then fails at the token exchange (after a change of signing algorithm or keys, for example), Holm fetches them again for the next login, at most once a minute. The log says `Provider settings will be fetched again on the next login`.
 - **Log out ends the provider session only if the provider supports it.** When the discovery document lists an `end_session_endpoint`, Log out sends the user there, so the next login asks for a password. Without one (Authelia, for example), Log out only clears Holm's session, and the next login goes straight back in while the provider session lasts.
 
 ### Authentik
@@ -95,7 +96,7 @@ apps:
     name: "Photos"
     url: "https://photos.example.com"
     icon: "di:immich"                      # colored icon (required)
-    icon_mono: "si:immich"                 # mono icon for white/grayed styles (optional)
+    icon_mono: "si:immich"                 # mono icon for the Monochrome and Muted styles (optional)
     tile_color: "#4250AF"                  # brand tile background (optional)
     self_hosted: true                      # listed in onboarding's services slide
     default_visible: true                  # placed on a new user's surface
@@ -187,16 +188,16 @@ Each person can turn the dots off in Configure → Widgets → **App status**; t
 
 ## Icons
 
-Holm fetches `di:` / `si:` icons from their CDNs and serves them itself, so visitors' browsers never reach the CDNs; a full URL loads from wherever it points. Users choose Colored, White, or Grayed in the Configure panel.
+Holm fetches `di:` / `si:` icons from their CDNs and serves them itself, so visitors' browsers never reach the CDNs; a full URL loads from wherever it points. Users choose Colored, Monochrome (one colour against the theme) or Muted (monochrome, dimmed) in the Configure panel.
 
 **Colored mode** displays full-color dashboard icons by default. Apps with an explicit `tile_color` field get iOS-style brand tiles (mono glyph on colored background).
 
-**White/Grayed modes** use the mono icon source with CSS filters. Without `icon_mono`, Holm tries the Simple Icons icon of the same name, and grayscales the colored icon only if there is none.
+**Monochrome and Muted** use the mono icon source with CSS filters. Without `icon_mono`, Holm tries the Simple Icons icon of the same name, and grayscales the colored icon only if there is none.
 
 | Field | Purpose | Example |
 |-------|---------|---------|
 | `icon` | Full-color icon (required) | `"di:immich"`, `"https://example.com/icon.svg"` |
-| `icon_mono` | Mono icon for white/grayed styles (optional) | `"si:immich"`, `"di:immich-light"` |
+| `icon_mono` | Mono icon for the Monochrome and Muted styles (optional) | `"si:immich"`, `"di:immich-light"` |
 | `tile_color` | Brand tile background hex (optional) | `"#FF0000"` |
 
 **Prefixes:**
@@ -294,7 +295,7 @@ Set `default_url` for every integration you enable: it pins the server URL for e
 
 After an update, each user gets a **What's new in vX.Y.Z** dialog the first time they open Holm, with that release's notes from `CHANGELOG.md` (bundled at build time; Holm never asks GitHub). Once closed, it stays closed until the next version. Someone who skipped versions sees every release since the one they last closed it on, and someone signed in who used Holm before 0.6.0 (which added the dialog) sees every release since 0.5.0; a brand-new user doesn't get it at all. Signed-in users' last version is kept on the server, so it follows them across devices. With auth off, everyone is the shared guest, so each browser keeps its own in `localStorage` instead (and so does every user when the database is off).
 
-`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows at the bottom of Configure as "Holm vX.Y.Z", whatever `branding.name` is, and links to Holm on GitHub. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
+`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows in Configure's About tab under the name Holm, whatever `branding.name` is, with a link to Holm on GitHub. Users who get the dialog also read the changelog there, in place; for anyone else About links to the changelog on GitHub instead. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
 
 ### Groups for onboarding, privacy and What's new
 
@@ -316,7 +317,7 @@ The sign-in screen asks visitors to agree to the Privacy & Terms only when they 
 
 ### Update notice
 
-At most every 6 hours, Holm's server asks GitHub for Holm's latest release (`api.github.com/repos/…/holm/releases/latest`); visitors' browsers never do. When it's newer than the running version, Configure shows `v0.7.0 available` under the version, linking to that release's notes. If GitHub can't be reached or answers with an error, there's no notice, just one line in the log, and Holm asks again 6 hours later. A page load never waits for the check.
+At most every 6 hours, Holm's server asks GitHub for Holm's latest release (`api.github.com/repos/…/holm/releases/latest`); visitors' browsers never do. When it's newer than the running version, the server also reads that release's `CHANGELOG.md` (`raw.githubusercontent.com/…/holm/v<version>/CHANGELOG.md`). The Settings icon and Configure's About tab then carry a red dot until Holm is updated. About says which version is available and shows the newer releases' notes above the installed ones, with the running version tagged **Current**. If GitHub can't be reached or answers with an error, there's no notice, just one line in the log, and Holm asks again 6 hours later. A page load never waits for the check.
 
 ```yaml
 update_check:
@@ -330,7 +331,7 @@ update_check:
 
 ### Wallpapers
 
-`wallpapers: { enabled: true }` alone shows DistroTube's set of 326 wallpapers from GitLab, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
+`wallpapers: { enabled: true }` alone shows a built-in set of 375 Unsplash photos, one a day, with the photographer credited at the page's foot, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
 
 ```yaml
 wallpapers:
@@ -423,7 +424,7 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 |---|---|---|---|---|
 | `branding.name` / `short_name` / `description` | string | `Holm` / `holm` / `Self-hosted dashboard` | yes | Header, footer, PWA manifest, meta description |
 | `branding.logo` / `favicon` | path or URL | built-in | yes | Favicon falls back to the logo |
-| `branding.font.family` / `font.url` | string / URL | `JetBrains Mono` / none | yes | The default font is bundled; a URL is only for another font |
+| `branding.font.family` / `font.url` | string / URL | none / none | yes | No family: the device's own font (San Francisco, Segoe UI, Roboto). JetBrains Mono is bundled; a URL is only for another font |
 | `branding.theme_color` | hex | `#09090b` | yes | PWA theme color |
 | `branding.accent_color` | hex | `#f5b942` | yes | Focus rings, selected states, hover halos |
 | `branding.background.dark` / `background.light` | `#rrggbb` | `#09090b` / `#ffffff` | yes | Page colour on the Dark and Light themes; Dynamic without a wallpaper uses `dark`. Rejected unless the theme's dim text reaches 4.5:1 on it |
@@ -446,6 +447,7 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `integrations.<id>.default_url` | URL | none | yes | Pins the server URL for every user. Set it for every integration |
 | `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders and upcoming events |
 | `integrations.planka.cache_ttl` | seconds | `300` | yes | How long Planka cards are cached per user |
+| `integrations.vikunja.cache_ttl` | seconds | `300` | yes | How long the Inbox and project names are cached per user |
 | `wallpapers.enabled` | bool | `false` | yes | Wallpaper picker and daily rotation |
 | `wallpapers.path` | absolute path | none | yes | A mounted folder of jpg/png/webp/avif images, sorted by name. Not with `url`. See [Wallpapers](#wallpapers) |
 | `wallpapers.url` | URL with `{id}` | none | yes | An http(s) image URL pattern; needs `count`. Not with `path` |

@@ -1,81 +1,48 @@
-// Linkwarden integration adapter.
+// Linkwarden integration.
 //
 // Surfaces:
 //   - searchProviders.links — searches links by name, URL, description and
 //     tags (full text when the server runs Meilisearch)
+//   - details — a link's preview beside its site, collection and date, with
+//     its tags and description
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+
+const LINK_ID = /^\d+$/;
+
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields, image }) => ({
+	contract: 1,
 	id: 'linkwarden',
 	name: 'Linkwarden',
-	// Dashboard Icons has Linkwarden only as PNG/WebP, and `di:` loads SVG.
-	icon: null,
+	// Dashboard Icons has Linkwarden only as PNG/WebP, and `di:` loads SVG;
+	// its logo is a filled square, which the flat marks turn into a blank one.
+	icon: '/api/icon/lucide/link',
 	shortcut: 'lw',
 	description: 'Collaborative bookmark manager with page archives',
+	auth: auth.bearer('apiKey'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Linkwarden URL',
-			required: true,
-			placeholder: 'https://linkwarden.example.com',
-			help: 'Base URL of your Linkwarden server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'apiKey',
-			type: 'secret',
-			label: 'Access Token',
-			required: true,
+		fields.url('Linkwarden'),
+		fields.secret('apiKey', 'Access Token', {
 			help: '1. Open **Settings** → **Access Tokens**\n2. Click **New Access Token**, name it and pick an expiry (or **No Expiration**)\n3. Copy the token',
-			helpUrl: { baseKey: 'url', path: '/settings/access-tokens', label: 'Open Linkwarden settings' }
-		}
+			helpUrl: { path: '/settings/access-tokens', label: 'Open Linkwarden settings' }
+		})
 	],
 
-	async test({ config, fetch }) {
-		if (!config?.url || !config?.apiKey) {
-			return { ok: false, message: 'URL and access token are required' };
-		}
-		const base = stripTrailingSlash(config.url);
-		try {
-			const res = await fetch(`${base}/api/v1/users/me`, {
-				method: 'GET',
-				headers: authHeaders(config)
-			});
-			if (!res.ok) {
-				if (res.status === 401 || res.status === 403) {
-					return { ok: false, message: 'Access token rejected — check that it is valid and not expired' };
-				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
-			}
-			const data = await res.json();
-			const username = data?.response?.username;
-			return { ok: true, message: username ? `Connected as ${username}` : 'Connected' };
-		} catch (err) {
-			return { ok: false, message: `Connection failed: ${err.message}` };
-		}
+	test: {
+		path: '/api/v1/users/me',
+		rejected: 'Access token rejected — check that it is valid and not expired',
+		ok: (data) => (data?.response?.username ? `Connected as ${data.response.username}` : 'Connected')
 	},
 
 	searchProviders: {
 		links: {
 			label: 'Links',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
-				if (!config?.url || !config?.apiKey) return { results: [] };
+			kind: 'bookmark',
+			async query({ api, proxyUrl, query, limit }) {
 				const trimmed = (query || '').trim();
 				if (!trimmed) return { results: [] };
-
-				const base = stripTrailingSlash(config.url);
-				const params = new URLSearchParams({ searchQueryString: trimmed });
-				const res = await fetch(`${base}/api/v1/search?${params}`, {
-					method: 'GET',
-					headers: authHeaders(config)
-				});
-				if (!res.ok) {
-					throw new Error(`Linkwarden search failed: ${res.status}`);
-				}
-				const data = await res.json();
+				const data = await api.get('/api/v1/search', { query: { searchQueryString: trimmed } });
 				// The server pages at 50 and has no size parameter.
 				const items = (data?.data?.links || []).slice(0, Math.min(limit || 10, 25));
 				return {
@@ -88,46 +55,59 @@ const adapter = {
 							id: String(link.id),
 							title: link.name || link.url || 'Untitled',
 							subtitle: subtitle.slice(0, 120),
-							thumbnail: hasPreview ? `/api/integrations/linkwarden/proxy/preview/${link.id}` : undefined,
-							href: link.url || `${base}/links/${link.id}`,
-							meta: { kind: 'bookmark' }
+							thumbnail: hasPreview ? proxyUrl('preview', String(link.id)) : undefined,
+							href: `${api.base}/links/${link.id}`,
+							openLabel: 'Open in Linkwarden',
+							detail: LINK_ID.test(String(link.id)) ? { id: String(link.id) } : undefined
 						};
-					})
+					}),
+					more: `${api.base}/search?${new URLSearchParams({ q: trimmed })}`
 				};
 			}
 		}
 	},
 
-	proxy: {
-		preview: {
-			defaultCacheControl: 'private, max-age=3600',
-			async fetch({ config, params, fetch }) {
-				const base = stripTrailingSlash(config.url);
-				const id = params.path?.[0];
-				if (!id || !/^\d+$/.test(id)) {
-					return new Response('Invalid link id', { status: 400 });
-				}
-				// format=1 is JPEG; preview=true asks for the small card image.
-				return fetch(`${base}/api/v1/archives/${id}?format=1&preview=true`, {
-					method: 'GET',
-					headers: authHeaders(config)
-				});
-			}
-		}
+	/**
+	 * A link as Linkwarden keeps it: the preview, the site, its collection and
+	 * when it was saved, the tags and the description.
+	 */
+	async details({ api, proxyUrl, params }) {
+		if (!LINK_ID.test(params?.id || '')) return null;
+		const { response: link } = await api.get(`/api/v1/links/${params.id}`);
+		if (!link?.id) return null;
+		const site = hostOf(link.url);
+		// The page's screenshot at full size, else the small preview.
+		const photo = archived(link.image) ? proxyUrl('image', params.id) : archived(link.preview) ? proxyUrl('preview', params.id) : null;
+		return {
+			title: link.name || site || 'Untitled',
+			...(photo ? { photo } : {}),
+			fields: [
+				{ label: 'Site', value: site },
+				{ label: 'Collection', value: link.collection?.name || '' },
+				{ label: 'Added', at: link.importDate || link.createdAt || '' }
+			].filter((f) => f.value || f.at),
+			chips: (link.tags || []).filter((t) => t?.name).map((t) => ({ text: t.name })),
+			text: link.description || undefined
+		};
 	},
 
-	widgets: {}
-};
+	proxy: {
+		// format=1 is JPEG; preview=true asks for the small card image.
+		preview: image({ match: LINK_ID, path: (id) => `/api/v1/archives/${id}?format=1&preview=true` }),
+		image: image({ match: LINK_ID, path: (id) => `/api/v1/archives/${id}?format=1` })
+	}
+});
 
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
+function hostOf(url) {
+	try {
+		const u = new URL(url);
+		return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '') : '';
+	} catch {
+		return '';
+	}
 }
 
-function authHeaders(config) {
-	return {
-		Authorization: `Bearer ${config.apiKey}`,
-		accept: 'application/json'
-	};
+// Linkwarden names an archive's path, or 'unavailable' when it has none.
+function archived(path) {
+	return !!path && path !== 'unavailable';
 }
-
-export default adapter;

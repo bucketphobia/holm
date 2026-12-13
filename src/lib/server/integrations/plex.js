@@ -1,4 +1,4 @@
-// Plex integration adapter.
+// Plex integration.
 //
 // Surfaces:
 //   - searchProviders.media — searches movies, shows, artists and albums
@@ -29,25 +29,20 @@ const THUMB = /^\/library\/metadata\/(\d+)\/thumb\/(\d+)$/;
 const ART = /^\/library\/metadata\/(\d+)\/art\/(\d+)$/;
 const VIDEO_TYPES = new Set(['movie', 'show']);
 const DIGITS = /^\d+$/;
+// A proxied image: "<ratingKey>-<version>".
+const IMAGE_ID = /^\d+-\d+$/;
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ fields, image, HttpError }) => ({
+	contract: 1,
 	id: 'plex',
 	name: 'Plex',
-	icon: 'di:plex',
 	shortcut: 'plex',
 	description: 'Media server — search movies, shows and music',
+	auth: (config) => plexHeaders({ ...config, token: config.accessToken }),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Plex URL',
-			required: true,
-			placeholder: 'https://plex.example.com',
-			help: 'Base URL of your Plex server',
-			fromOperatorDefault: 'default_url'
-		},
+		fields.url('Plex'),
 		// Filled in by the PIN flow, never typed.
 		{ key: 'accessToken', type: 'secret', label: 'Access token', required: true, hidden: true },
 		{ key: 'machineId', type: 'text', label: 'Server id', hidden: true },
@@ -59,17 +54,17 @@ const adapter = {
 		label: 'Sign in with Plex',
 		help: 'Go to [plex.tv/link](https://plex.tv/link), sign in to Plex if asked, and enter this code.',
 
-		async start({ config, fetch }) {
-			const base = stripTrailingSlash(config.url);
+		async start({ api, fetch }) {
+			const base = api.base;
 			// One client id per sign-in, so it shows as its own "Holm" entry
 			// under Authorized Devices in Plex.
 			const clientId = `holm-${crypto.randomUUID()}`;
-			const identity = await fetch(`${base}/identity`, { headers: plexHeaders({ clientId }) });
+			const identity = await fetch(`${base}/identity`, { headers: withJson(plexHeaders({ clientId })) });
 			if (!identity.ok) return { error: `Plex returned ${identity.status} — is the URL right?` };
 			const machineId = (await identity.json())?.MediaContainer?.machineIdentifier;
 			if (!machineId) return { error: 'That URL didn’t answer like a Plex server' };
 
-			const res = await fetch(`${PLEX_TV}/api/v2/pins`, { method: 'POST', headers: plexHeaders({ clientId }) });
+			const res = await fetch(`${PLEX_TV}/api/v2/pins`, { method: 'POST', headers: withJson(plexHeaders({ clientId })) });
 			if (!res.ok) return { error: `Couldn’t get a code from plex.tv (${res.status})` };
 			const pin = await res.json();
 			if (!pin?.id || !pin?.code) return { error: 'plex.tv sent an unexpected reply' };
@@ -77,14 +72,14 @@ const adapter = {
 		},
 
 		async poll({ state, fetch }) {
-			const headers = plexHeaders({ clientId: state.clientId });
+			const headers = withJson(plexHeaders({ clientId: state.clientId }));
 			const res = await fetch(`${PLEX_TV}/api/v2/pins/${encodeURIComponent(state.pinId)}`, { headers });
 			if (res.status === 404) return { status: 'error', error: 'The code expired — start again' };
 			if (!res.ok) return { status: 'error', error: `plex.tv returned ${res.status}` };
 			const accountToken = (await res.json())?.authToken;
 			if (!accountToken) return { status: 'pending' };
 
-			const signedIn = plexHeaders({ clientId: state.clientId, token: accountToken });
+			const signedIn = withJson(plexHeaders({ clientId: state.clientId, token: accountToken }));
 			const resources = await fetch(`${PLEX_TV}/api/v2/resources?includeHttps=1`, { headers: signedIn });
 			if (!resources.ok) return { status: 'error', error: `Couldn’t list your Plex servers (${resources.status})` };
 			const server = ((await resources.json()) || []).find((r) => r?.clientIdentifier === state.machineId);
@@ -109,18 +104,17 @@ const adapter = {
 		}
 	},
 
-	async test({ config, fetch }) {
+	async test({ api, config }) {
 		if (!config?.url || !config?.accessToken) {
 			return { ok: false, message: 'Sign in with Plex first' };
 		}
-		const base = stripTrailingSlash(config.url);
 		try {
-			const res = await fetch(`${base}/library/sections`, { headers: plexHeaders({ ...config, token: config.accessToken }) });
+			const res = await api.fetch('/library/sections', { accept: 'application/json' });
 			if (!res.ok) {
 				if (res.status === 401 || res.status === 403) {
 					return { ok: false, message: 'Plex no longer accepts this sign-in — sign in again' };
 				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
+				return { ok: false, message: new HttpError(res).message };
 			}
 			return { ok: true, message: `Signed in as ${config.userName || 'Plex user'}` };
 		} catch (err) {
@@ -133,23 +127,15 @@ const adapter = {
 			label: 'Media',
 			kind: 'media',
 			shelf: 'video',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
-				if (!config?.url || !config?.accessToken) return { results: [] };
+			async query({ api, proxyUrl, config, query, limit }) {
+				if (!config?.accessToken) return { results: [] };
 				const trimmed = (query || '').trim();
 				if (!trimmed) return { results: [] };
 
-				const base = stripTrailingSlash(config.url);
+				const base = api.base;
 				const max = Math.min(limit || 10, 25);
 				// Results come back grouped into hubs, one per type; limit is per hub.
-				const params = new URLSearchParams({ query: trimmed, limit: String(max), includeGuids: '1' });
-				const res = await fetch(`${base}/hubs/search?${params}`, {
-					headers: plexHeaders({ ...config, token: config.accessToken })
-				});
-				if (!res.ok) {
-					throw new Error(`Plex search failed: ${res.status}`);
-				}
-				const data = await res.json();
+				const data = await api.get('/hubs/search', { query: { query: trimmed, limit: max, includeGuids: 1 } });
 				const items = (data?.MediaContainer?.Hub || [])
 					.filter((hub) => ITEM_TYPES[hub.type])
 					.flatMap((hub) => hub.Metadata || [])
@@ -163,13 +149,11 @@ const adapter = {
 							id: String(item.ratingKey),
 							title: item.title || 'Untitled',
 							subtitle: subtitleFor(item),
-							thumbnail: thumb
-								? `/api/integrations/plex/proxy/image/${thumb[1]}/${thumb[2]}`
-								: undefined,
+							thumbnail: thumb ? proxyUrl('image', `${thumb[1]}-${thumb[2]}`) : undefined,
 							href: `${base}/web/index.html#!/server/${encodeURIComponent(config.machineId || '')}/details?key=${key}`,
 							// Movies and shows open a detail view; Play is its button.
 							...(VIDEO_TYPES.has(item.type) ? { openLabel: 'Play', detail: { ratingKey: String(item.ratingKey) } } : {}),
-							meta: { kind: 'media', tmdb: tmdbKey(item) }
+							meta: { tmdb: tmdbKey(item) }
 						};
 					})
 				};
@@ -177,78 +161,51 @@ const adapter = {
 		}
 	},
 
-	async details({ config, params, fetch }) {
+	async details({ api, proxyUrl, params }) {
 		const ratingKey = params?.ratingKey;
 		if (typeof ratingKey !== 'string' || !DIGITS.test(ratingKey)) return null;
-		const base = stripTrailingSlash(config.url);
-		const res = await fetch(`${base}/library/metadata/${ratingKey}`, {
-			headers: plexHeaders({ ...config, token: config.accessToken })
-		});
-		if (!res.ok) throw new Error(`Plex returned ${res.status}`);
-		const item = (await res.json())?.MediaContainer?.Metadata?.[0];
+		const item = (await api.get(`/library/metadata/${ratingKey}`))?.MediaContainer?.Metadata?.[0];
 		if (!VIDEO_TYPES.has(item?.type)) return null;
 		const minutes = item.duration ? Math.round(item.duration / 60000) : 0;
 		const seasons = item.type === 'show' && item.childCount ? `${item.childCount} season${item.childCount === 1 ? '' : 's'}` : '';
 		const thumb = THUMB.exec(item.thumb || '');
 		const art = ART.exec(item.art || '');
-		const rating = item.audienceRating || item.rating;
+		const rating = Math.round((item.audienceRating || item.rating || 0) * 10) / 10;
 		return {
 			title: item.title || 'Untitled',
-			facts: [ITEM_TYPES[item.type], item.year && String(item.year), seasons, formatRuntime(minutes)].filter(Boolean),
-			rating: rating ? Math.round(rating * 10) / 10 : null,
-			genres: (item.Genre || []).map((g) => g?.tag).filter(Boolean).slice(0, 4),
+			facts: [ITEM_TYPES[item.type], item.year && String(item.year), seasons, formatRuntime(minutes), rating && { rating }].filter(Boolean),
+			chips: (item.Genre || []).map((g) => g?.tag).filter(Boolean).slice(0, 4),
 			tagline: item.tagline || '',
-			overview: item.summary || '',
+			text: item.summary || '',
 			cast: (item.Role || []).map((r) => r?.tag).filter(Boolean).slice(0, 8),
-			thumbnail: thumb ? `/api/integrations/plex/proxy/image/${thumb[1]}/${thumb[2]}` : undefined,
-			backdrop: art ? `/api/integrations/plex/proxy/art/${art[1]}/${art[2]}` : undefined
+			thumbnail: thumb ? proxyUrl('image', `${thumb[1]}-${thumb[2]}`) : undefined,
+			backdrop: art ? proxyUrl('art', `${art[1]}-${art[2]}`) : undefined
 		};
 	},
 
 	proxy: {
 		// Background art for the detail view.
-		art: {
-			defaultCacheControl: 'private, max-age=86400',
-			async fetch({ config, params, fetch }) {
-				const [ratingKey, version] = params.path || [];
-				if (params.path?.length !== 2 || !DIGITS.test(ratingKey || '') || !DIGITS.test(version || '')) {
-					return new Response('Invalid image id', { status: 400 });
-				}
-				const qs = new URLSearchParams({
-					url: `/library/metadata/${ratingKey}/art/${version}`,
-					width: '780',
-					height: '439',
-					minSize: '1'
-				});
-				return fetch(`${stripTrailingSlash(config.url)}/photo/:/transcode?${qs}`, {
-					headers: { 'X-Plex-Token': config.accessToken }
-				});
-			}
-		},
+		art: image({ match: IMAGE_ID, cacheControl: 'private, max-age=86400', path: (id) => transcode(id, 'art', 780, 439) }),
 		// Poster / cover for an item, scaled down by Plex's transcoder.
-		image: {
-			defaultCacheControl: 'private, max-age=86400',
-			async fetch({ config, params, fetch }) {
-				const base = stripTrailingSlash(config.url);
-				const [ratingKey, version] = params.path || [];
-				if (!DIGITS.test(ratingKey || '') || !DIGITS.test(version || '')) {
-					return new Response('Invalid image id', { status: 400 });
-				}
-				const qs = new URLSearchParams({
-					url: `/library/metadata/${ratingKey}/thumb/${version}`,
-					width: String(Math.round((POSTER_HEIGHT * 2) / 3)),
-					height: String(POSTER_HEIGHT),
-					minSize: '1'
-				});
-				return fetch(`${base}/photo/:/transcode?${qs}`, {
-					headers: { 'X-Plex-Token': config.accessToken }
-				});
-			}
-		}
-	},
+		image: image({
+			match: IMAGE_ID,
+			cacheControl: 'private, max-age=86400',
+			path: (id) => transcode(id, 'thumb', Math.round((POSTER_HEIGHT * 2) / 3), POSTER_HEIGHT)
+		})
+	}
+});
 
-	widgets: {}
-};
+// The path of Plex's image transcoder for "<ratingKey>-<version>".
+function transcode(id, kind, width, height) {
+	const [ratingKey, version] = id.split('-');
+	const qs = new URLSearchParams({
+		url: `/library/metadata/${ratingKey}/${kind}/${version}`,
+		width: String(width),
+		height: String(height),
+		minSize: '1'
+	});
+	return `/photo/:/transcode?${qs}`;
+}
 
 function formatRuntime(minutes) {
 	if (!minutes) return '';
@@ -256,20 +213,19 @@ function formatRuntime(minutes) {
 	return h ? `${h}h ${minutes % 60}m` : `${minutes}m`;
 }
 
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
 // plex.tv and the server both want client details on every call.
 function plexHeaders({ clientId, token }) {
 	const headers = {
-		accept: 'application/json',
 		'X-Plex-Product': 'Holm',
 		'X-Plex-Device-Name': 'Holm',
 		'X-Plex-Client-Identifier': clientId || 'holm'
 	};
 	if (token) headers['X-Plex-Token'] = token;
 	return headers;
+}
+
+function withJson(headers) {
+	return { ...headers, accept: 'application/json' };
 }
 
 // Lets a Seerr result for the same title stand in for this one.
@@ -287,4 +243,3 @@ function subtitleFor(item) {
 	return parts.filter(Boolean).join(' · ');
 }
 
-export default adapter;

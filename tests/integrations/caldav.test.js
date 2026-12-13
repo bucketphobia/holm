@@ -7,7 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseEvents, parseTime, parseDuration, onlyLink } from '../../src/lib/server/integrations/ical.js';
-import caldav, { parseMultistatus, allowedUrl, icsTime, webAddress, serverName, colorOf } from '../../src/lib/server/integrations/caldav.js';
+import caldavModule, { parseMultistatus, allowedUrl, icsTime, webAddress, serverName, colorOf } from '../../src/lib/server/integrations/caldav.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+
+const caldav = prepare(caldavModule);
 
 const MIN = 60 * 1000;
 
@@ -277,10 +280,10 @@ test('search: matches the title, falls back when text-match fails', async () => 
 	assert.equal(results[0].detail.href, 'https://cal.example.net/dav/alice/cals/home/dentist.ics');
 	const details = await caldav.details({ config, fetch, params: results[0].detail });
 	assert.equal(details.title, 'Dentist');
-	assert.deepEqual(details.facts.slice(1), ['High St']);
-	assert.deepEqual(details.genres, []);
-	assert.equal(details.overview, 'Bring the forms\nand the card');
-	assert.equal(details.link, null);
+	assert.deepEqual(details.fields.map((f) => f.label), ['When', 'Place']);
+	assert.equal(details.fields[1].value, 'High St');
+	assert.equal(details.text, 'Bring the forms\nand the card');
+	assert.equal(details.call, null);
 	assert.equal(await caldav.details({ config, fetch, params: { ...results[0].detail, href: 'https://elsewhere.example.org/x.ics' } }), null);
 
 	const withWeb = await caldav.searchProviders.events.query({ config: { ...config, webUrl: 'https://cal.example.net/web' }, fetch, query: 'dent', limit: 10, timeZone: 'UTC' });

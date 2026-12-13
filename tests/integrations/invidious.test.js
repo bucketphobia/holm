@@ -6,7 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import invidious from '../../src/lib/server/integrations/invidious.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+import invidiousFile from '../../src/lib/server/integrations/invidious.js';
+
+const invidious = prepare(invidiousFile);
 
 const config = { url: 'https://inv.example.com/' };
 const videos = [

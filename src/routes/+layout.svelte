@@ -12,8 +12,10 @@
 	const themeColor = config?.branding?.theme_color || '#09090b';
 	const accentColor = config?.branding?.accent_color || '#f5b942';
 	const shortName = config?.branding?.short_name || brandName.toLowerCase();
-	const fontFamily = config?.branding?.font?.family || 'JetBrains Mono';
-	// JetBrains Mono ships in the bundle (app.css); a url is only needed for a custom font.
+	// No family set: the device's own font (app.css). JetBrains Mono ships in the bundle;
+	// a url is only needed for another font.
+	const fontFamily = config?.branding?.font?.family || null;
+	const fontCss = fontFamily ? `--font-family: '${fontFamily}', ui-sans-serif, system-ui, sans-serif; ` : '';
 	const fontUrl = config?.branding?.font?.url || null;
 	// The household's Dark and Light page colours, checked when config.yml loads.
 	const backgroundCss = themeBackgroundCss(config?.branding);
@@ -33,7 +35,7 @@
 	{#if fontUrl}
 		<link href={fontUrl} rel="stylesheet">
 	{/if}
-	{@html `<style>:root { --font-family: '${fontFamily}', monospace; --accent: ${accentColor}; } body { font-family: var(--font-family); } ${backgroundCss}</style>`}
+	{@html `<style>:root { ${fontCss}--accent: ${accentColor}; } ${backgroundCss}</style>`}
 </svelte:head>
 
 <div class="pwa-top-strip" aria-hidden="true"></div>

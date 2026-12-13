@@ -113,7 +113,7 @@ test.describe('Configure modal', () => {
 	});
 
 	test('shows icon style pills', async ({ page }) => {
-		for (const label of ['Colored', 'White', 'Grayed']) {
+		for (const label of ['Colored', 'Monochrome', 'Muted']) {
 			await expect(page.locator('button', { hasText: label })).toBeVisible();
 		}
 	});
@@ -143,7 +143,7 @@ test.describe('Icon style', () => {
 		await page.locator('button', { hasText: 'Colored' }).click();
 		// Close modal via the X button inside the modal
 		const modal = page.locator('div.fixed.inset-0.bg-surface-overlay');
-		await modal.locator('button:has-text("×")').click();
+		await modal.locator('button[aria-label="Close"]:visible').click();
 		await modal.waitFor({ state: 'hidden', timeout: 5000 });
 
 		const coloredSrc = await firstIcon.getAttribute('src');
@@ -151,9 +151,9 @@ test.describe('Icon style', () => {
 
 		// Switch to Grayed
 		await openConfigure(page);
-		await page.locator('button', { hasText: 'Grayed' }).click();
+		await page.locator('button', { hasText: 'Muted' }).click();
 		const modal2 = page.locator('div.fixed.inset-0.bg-surface-overlay');
-		await modal2.locator('button:has-text("×")').click();
+		await modal2.locator('button[aria-label="Close"]:visible').click();
 		await modal2.waitFor({ state: 'hidden', timeout: 5000 });
 
 		const grayedSrc = await firstIcon.getAttribute('src');

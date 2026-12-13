@@ -6,8 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import invidious from '../../src/lib/server/integrations/invidious.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+import invidiousFile from '../../src/lib/server/integrations/invidious.js';
 import { sharedConnection } from '../../src/lib/server/integrations/shared.js';
+
+const invidious = prepare(invidiousFile);
 
 const operator = { default_url: 'https://inv.example.com', open_url: 'https://www.youtube.com' };
 const row = (surfaces) => ({ integration_id: 'invidious', config_blob: '', surfaces_json: JSON.stringify(surfaces), updated_at: 1 });

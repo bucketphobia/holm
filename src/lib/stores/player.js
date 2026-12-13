@@ -28,11 +28,12 @@ export function playTrack(track) {
 	nowPlaying.set({ ...track });
 }
 
-// Plays an album or playlist from its first track.
-export function playQueue(type, tracks) {
-	if (!tracks.length) return;
-	queue.set({ type, tracks, index: 0 });
-	nowPlaying.set({ ...tracks[0] });
+// Plays an album or playlist from its first track, or from `index` (a song
+// picked in its detail view).
+export function playQueue(type, tracks, index = 0) {
+	if (!tracks[index]) return;
+	queue.set({ type, tracks, index });
+	nowPlaying.set({ ...tracks[index] });
 }
 
 // Moves to `index` in the queue. False when there's no track there.
@@ -41,4 +42,22 @@ export function playAt(q, index) {
 	queue.set({ ...q, index });
 	nowPlaying.set({ ...q.tracks[index] });
 	return true;
+}
+
+// The volume and mute, per browser under their own key: Stop clears the
+// saved song, and the volume outlives it. Full volume when none is saved.
+// `storage` is for tests; reading localStorage itself can throw when the
+// browser blocks storage, so it's looked up inside the try.
+const VOLUME_KEY = 'holm_player_volume';
+
+export function readVolume(storage) {
+	try {
+		const v = JSON.parse((storage ?? localStorage).getItem(VOLUME_KEY) || 'null');
+		if (Number.isFinite(v?.volume) && v.volume >= 0 && v.volume <= 1) return { volume: v.volume, muted: v.muted === true };
+	} catch { /* private mode, or not ours */ }
+	return { volume: 1, muted: false };
+}
+
+export function writeVolume(volume, muted, storage) {
+	try { (storage ?? localStorage).setItem(VOLUME_KEY, JSON.stringify({ volume, muted })); } catch { /* private mode */ }
 }

@@ -1,11 +1,23 @@
 import * as client from 'openid-client';
 import { getAuth } from './config.js';
+import { createConfigCache } from './oidcCache.js';
 
-let _config = null;
+const cache = createConfigCache(loadOIDCConfig);
 
-export async function getOIDCConfig() {
-	if (_config) return _config;
+export function getOIDCConfig() {
+	return cache.get();
+}
 
+// Called when a login fails at the token exchange. True when the next login
+// looks the provider's settings up again; false when the last lookup was less
+// than OIDC_REFRESH_MIN_SECONDS ago and they are kept.
+export function forgetOIDCConfig() {
+	return cache.forget();
+}
+
+export const OIDC_REFRESH_MIN_SECONDS = cache.minAgeMs / 1000;
+
+async function loadOIDCConfig() {
 	const auth = getAuth();
 	const oidc = auth.oidc || {};
 
@@ -16,14 +28,12 @@ export async function getOIDCConfig() {
 	// Discover OIDC configuration from .well-known
 	const config = await discover(oidc.issuer, oidc.client_id, oidc.client_secret);
 
-	_config = {
+	console.log('[holm] OIDC discovery complete for', oidc.issuer);
+	return {
 		config,
 		scopes: oidc.scopes || 'openid profile',
 		redirect_base: oidc.redirect_base || ''
 	};
-
-	console.log('[holm] OIDC discovery complete for', oidc.issuer);
-	return _config;
 }
 
 // The issuer must match the provider's own string exactly, trailing slash

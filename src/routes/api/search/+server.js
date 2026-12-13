@@ -61,6 +61,12 @@ export async function POST({ cookies, url, request, fetch }) {
 		return json({ error: 'Integration not connected' }, { status: 409 });
 	}
 
+	// A 401 or 403 from the app means the stored key no longer works, whatever
+	// the adapter then throws; the search bar points the user to Configure.
+	// GitHub answers 403 when out of requests too (no requests left, or its
+	// secondary limit's retry-after), which a new key won't fix.
+	let rejected = false;
+	const upstream = withDeadline(fetch, UPSTREAM_TIMEOUT_MS);
 	let timer;
 	try {
 		const pending = searchProvider.query({
@@ -70,7 +76,12 @@ export async function POST({ cookies, url, request, fetch }) {
 			limit,
 			timeZone,
 			...(filter ? { filter } : {}),
-			fetch: withDeadline(fetch, UPSTREAM_TIMEOUT_MS)
+			fetch: async (input, init) => {
+				const res = await upstream(input, init);
+				const limited = res.headers.get('x-ratelimit-remaining') === '0' || res.headers.has('retry-after');
+				if ((res.status === 401 || res.status === 403) && !limited) rejected = true;
+				return res;
+			}
 		});
 		pending.catch(() => {}); // may settle after we've already answered
 		const result = await Promise.race([
@@ -81,10 +92,22 @@ export async function POST({ cookies, url, request, fetch }) {
 		]);
 		return json({ results: result?.results || [], more: result?.more || null });
 	} catch (err) {
+		const credential = rejected && credentialName(adapter);
+		if (credential) return json({ error: `${adapter.name} rejected ${credential}.`, rejected: true }, { status: 502 });
 		const status = err?.name === 'TimeoutError' ? 504 : 502;
 		const message = searchProvider.failMessage?.(conn.config) || `Search failed: ${describeFetchError(err, SEARCH_TIMEOUT_MS)}`;
 		return json({ error: message }, { status });
 	} finally {
 		clearTimeout(timer);
 	}
+}
+
+// "the API token", "the app password"; "the sign-in" when Holm signed in for
+// the user (Jellyfin, Plex, Seerr) and the secret field is hidden. None for an
+// app that takes no key, or the operator's (Invidious): Configure can't fix it.
+function credentialName(adapter) {
+	const field = adapter.configSchema?.find((f) => f.type === 'secret');
+	if (!field || adapter.shared) return null;
+	if (field.hidden) return 'the sign-in';
+	return `the ${field.label.replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase())}`;
 }

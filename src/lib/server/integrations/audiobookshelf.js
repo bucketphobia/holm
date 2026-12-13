@@ -1,8 +1,10 @@
-// Audiobookshelf integration adapter.
+// Audiobookshelf integration.
 //
 // Surfaces:
 //   - searchProviders.books — searches audiobooks and podcasts in every
 //     library the user can see
+//   - details — a book's cover beside its length, progress, author, narrator
+//     and series, and its description; a podcast's with its episodes
 //
 // Auth is an API key sent as a bearer token. Audiobookshelf applies that
 // user's library access to every call.
@@ -16,76 +18,44 @@ const COVER_SIZE = 520;
 
 const ITEM_ID = /^[A-Za-z0-9-]+$/;
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields, image }) => ({
+	contract: 1,
 	id: 'audiobookshelf',
 	name: 'Audiobookshelf',
-	icon: 'di:audiobookshelf',
 	shortcut: 'abs',
 	description: 'Audiobooks and podcasts — search your libraries',
+	auth: auth.bearer('apiKey'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Audiobookshelf URL',
-			required: true,
-			placeholder: 'https://audiobooks.example.com',
-			help: 'Base URL of your Audiobookshelf server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'apiKey',
-			type: 'secret',
-			label: 'API Key',
-			required: true,
+		fields.url('Audiobookshelf', { placeholder: 'https://audiobooks.example.com' }),
+		fields.apiKey({
 			help: '1. An admin opens **Settings → API Keys** and clicks **Add API Key**\n2. Under **Act on behalf of**, pick your user\n3. Copy the key — it is shown once\n\nOn versions before 2.26, copy the **API token** from your account page instead.',
-			helpUrl: { baseKey: 'url', path: '/config/api-keys', label: 'Open Audiobookshelf API keys' }
-		}
+			helpUrl: { path: '/config/api-keys', label: 'Open Audiobookshelf API keys' }
+		})
 	],
 
-	async test({ config, fetch }) {
-		if (!config?.url || !config?.apiKey) {
-			return { ok: false, message: 'URL and API key are required' };
-		}
-		const base = stripTrailingSlash(config.url);
-		try {
-			const res = await fetch(`${base}/api/me`, { headers: authHeaders(config) });
-			if (!res.ok) {
-				if (res.status === 401 || res.status === 403) {
-					return { ok: false, message: 'API key rejected — check that it is valid' };
-				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
-			}
-			const me = await res.json();
-			return { ok: true, message: `Signed in as ${me?.username || 'Audiobookshelf user'}` };
-		} catch (err) {
-			return { ok: false, message: `Connection failed: ${err.message}` };
-		}
+	test: {
+		path: '/api/me',
+		rejected: 'API key rejected — check that it is valid',
+		ok: (me) => `Signed in as ${me?.username || 'Audiobookshelf user'}`
 	},
 
 	searchProviders: {
 		books: {
 			label: 'Books',
 			kind: 'media',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
-				if (!config?.url || !config?.apiKey) return { results: [] };
+			async query({ api, proxyUrl, query, limit }) {
 				const trimmed = (query || '').trim();
 				if (!trimmed) return { results: [] };
 
-				const base = stripTrailingSlash(config.url);
 				const max = Math.min(limit || 10, 25);
-				const libs = await fetch(`${base}/api/libraries`, { headers: authHeaders(config) });
-				if (!libs.ok) {
-					throw new Error(`Audiobookshelf search failed: ${libs.status}`);
-				}
-				const libraries = ((await libs.json())?.libraries || []).slice(0, MAX_LIBRARIES);
-				const params = new URLSearchParams({ q: trimmed, limit: String(max) });
+				const libraries = ((await api.get('/api/libraries'))?.libraries || []).slice(0, MAX_LIBRARIES);
 				const perLibrary = await Promise.all(
 					libraries.map(async (lib) => {
-						const res = await fetch(`${base}/api/libraries/${encodeURIComponent(lib.id)}/search?${params}`, {
-							headers: authHeaders(config)
+						const res = await api.fetch(`/api/libraries/${encodeURIComponent(lib.id)}/search`, {
+							query: { q: trimmed, limit: max },
+							accept: 'application/json'
 						});
 						if (!res.ok) return [];
 						const found = await res.json();
@@ -103,11 +73,11 @@ const adapter = {
 							subtitle: [isPodcast ? 'Podcast' : 'Audiobook', isPodcast ? meta.author : meta.authorName]
 								.filter(Boolean)
 								.join(' · '),
-							thumbnail: item.media?.coverPath
-								? `/api/integrations/audiobookshelf/proxy/cover/${item.id}?ts=${encodeURIComponent(item.updatedAt || '')}`
-								: undefined,
-							href: `${base}/item/${item.id}`,
-							meta: { kind: 'media' }
+							thumbnail: item.media?.coverPath ? proxyUrl('cover', item.id, { ts: item.updatedAt || '' }) : undefined,
+							href: `${api.base}/item/${item.id}`,
+							openLabel: 'Open in Audiobookshelf',
+							detail: { id: item.id },
+							meta: { square: true, type: isPodcast ? 'Podcast' : 'Audiobook' }
 						};
 					})
 				};
@@ -115,33 +85,47 @@ const adapter = {
 		}
 	},
 
-	proxy: {
-		cover: {
-			defaultCacheControl: 'private, max-age=86400',
-			async fetch({ config, params, fetch }) {
-				const id = params.path?.[0];
-				if (!id || !ITEM_ID.test(id)) {
-					return new Response('Invalid item id', { status: 400 });
-				}
-				return fetch(`${stripTrailingSlash(config.url)}/api/items/${id}/cover?width=${COVER_SIZE}`, {
-					headers: authHeaders(config)
-				});
-			}
-		}
+	/**
+	 * An audiobook or a podcast as Audiobookshelf shows it, with how far the
+	 * user has listened. The description is HTML, sanitized in the browser.
+	 */
+	async details({ api, params }) {
+		if (!ITEM_ID.test(params?.id || '')) return null;
+		const item = await api.get(`/api/items/${params.id}`, { query: { expanded: 1, include: 'progress' } });
+		if (!item?.id) return null;
+		const meta = item.media?.metadata || {};
+		const isPodcast = item.mediaType === 'podcast';
+		const episodes = item.media?.episodes?.length || 0;
+		const progress = item.userMediaProgress;
+		const series = (meta.series || []).filter((s) => s?.name).map((s) => (s.sequence ? `${s.name} #${s.sequence}` : s.name));
+		return {
+			title: meta.title || 'Untitled',
+			facts: [
+				isPodcast ? 'Podcast' : 'Audiobook',
+				String(meta.publishedYear || meta.releaseDate?.slice(0, 4) || ''),
+				isPodcast ? (episodes ? `${episodes} episode${episodes === 1 ? '' : 's'}` : '') : formatHours(item.media?.duration),
+				progress?.isFinished ? 'Finished' : progress?.progress > 0 ? { text: `${Math.round(progress.progress * 100)}% listened`, progress: progress.progress } : ''
+			].filter(Boolean),
+			chips: (meta.genres || []).slice(0, 4),
+			fields: [
+				{ label: 'Author', value: isPodcast ? meta.author || '' : (meta.authors || []).map((a) => a?.name).filter(Boolean).join(', ') || meta.authorName || '' },
+				{ label: 'Narrated by', value: (meta.narrators || []).filter(Boolean).join(', ') || meta.narratorName || '' },
+				{ label: 'Series', value: series.join(', ') },
+				{ label: 'Publisher', value: meta.publisher || '' }
+			].filter((f) => f.value),
+			html: meta.description || ''
+		};
 	},
 
-	widgets: {}
-};
+	proxy: {
+		cover: image({ match: ITEM_ID, path: (id) => `/api/items/${id}/cover?width=${COVER_SIZE}`, cacheControl: 'private, max-age=86400' })
+	}
+});
 
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
+// 45000 → "12h 30m"; under an hour, "45m".
+function formatHours(seconds) {
+	const minutes = Math.round((Number(seconds) || 0) / 60);
+	if (!minutes) return '';
+	const h = Math.floor(minutes / 60);
+	return h ? `${h}h ${minutes % 60}m` : `${minutes}m`;
 }
-
-function authHeaders(config) {
-	return {
-		Authorization: `Bearer ${config.apiKey}`,
-		accept: 'application/json'
-	};
-}
-
-export default adapter;

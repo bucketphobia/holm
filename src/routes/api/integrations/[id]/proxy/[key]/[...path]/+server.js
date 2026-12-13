@@ -3,7 +3,7 @@ import { getSessionUser } from '$lib/server/session.js';
 import { getAdapter } from '$lib/server/integrations/index.js';
 import { getConnection } from '$lib/server/integrations/store.js';
 import { withDeadline, describeFetchError } from '$lib/server/integrations/deadline.js';
-import { isProxiedMedia, isOpaque } from '$lib/server/integrations/proxyMedia.js';
+import { isProxiedMedia, isOpaque, attachment } from '$lib/server/integrations/proxyMedia.js';
 
 // GET /api/integrations/:id/proxy/:key/*
 //
@@ -16,7 +16,14 @@ import { isProxiedMedia, isOpaque } from '$lib/server/integrations/proxyMedia.js
 // Headers preserved from upstream: content-type, content-length,
 // content-range, accept-ranges (so audio can be fetched in ranges), etag,
 // last-modified, cache-control. If upstream omits cache-control we fall
-// back to the handler's defaultCacheControl.
+// back to the handler's cacheControl.
+//
+// A `download` handler (kit.js `download`) serves a file of any type, always
+// as an attachment so the browser saves it and never renders it as Holm. The
+// app refusing the key (401, 403) answers 403 with no body, which the detail
+// view turns into the integration's own "re-create your key" line. HEAD runs
+// the same checks and the same upstream request, then drops the body: the
+// detail view asks it before saving, so a refusal never lands as a file.
 
 // Covers streaming the body too: these are thumbnails, not downloads. A
 // `stream` handler (audio) gets it for the response headers only.
@@ -43,6 +50,12 @@ function headersDeadline(fetch, ms, parentSignal) {
 			fetch(input, { ...init, signal: AbortSignal.any(init.signal ? [...signals, init.signal] : signals) }),
 		clear: () => clearTimeout(timer)
 	};
+}
+
+export async function HEAD(event) {
+	const res = await GET(event);
+	await res.body?.cancel().catch(() => {});
+	return new Response(null, { status: res.status, headers: res.headers });
 }
 
 export async function GET({ cookies, url, params, request, fetch }) {
@@ -83,11 +96,19 @@ export async function GET({ cookies, url, params, request, fetch }) {
 		throw error(502, 'Proxy handler returned invalid response');
 	}
 
+	// A file to save: only a 2xx passes, so an error page is never saved as
+	// the file, and a refusal says so without its body.
+	if (handler.download && !upstream.ok && upstream.status !== 304) {
+		await upstream.body?.cancel().catch(() => {});
+		if (upstream.status === 401 || upstream.status === 403) throw error(403, 'The app refused the download');
+		throw error(502, `Upstream returned ${upstream.status}`);
+	}
+
 	// Replies are served from Holm's own origin, so only media passes:
 	// anything else (an HTML error page, say) could run as Holm.
-	if (upstream.status !== 304 && !isProxiedMedia(upstream.headers.get('content-type'))) {
+	if (!handler.download && upstream.status !== 304 && !isProxiedMedia(upstream.headers.get('content-type'))) {
 		await upstream.body?.cancel().catch(() => {});
-		throw error(502, 'Upstream did not return an image or audio');
+		throw error(502, 'Upstream did not return an image, audio or video');
 	}
 
 	const headers = new Headers({
@@ -99,9 +120,12 @@ export async function GET({ cookies, url, params, request, fetch }) {
 		const v = upstream.headers.get(name);
 		if (v) headers.set(name, v);
 	}
-	if (isOpaque(upstream.headers.get('content-type'))) headers.set('content-disposition', 'attachment');
-	if (!headers.has('cache-control') && handler.defaultCacheControl) {
-		headers.set('cache-control', handler.defaultCacheControl);
+	if (handler.download) headers.set('content-disposition', attachment(upstream.headers.get('content-disposition')));
+	else if (isOpaque(upstream.headers.get('content-type'))) headers.set('content-disposition', 'attachment');
+	// A download is session-gated: no browser or proxy keeps it.
+	if (handler.download) headers.set('cache-control', 'private, no-store');
+	else if (!headers.has('cache-control') && handler.cacheControl) {
+		headers.set('cache-control', handler.cacheControl);
 	}
 
 	return new Response(upstream.body, { status: upstream.status, headers });

@@ -6,10 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { isProxiedMedia, isOpaque } from '../../src/lib/server/integrations/proxyMedia.js';
-import nextcloud from '../../src/lib/server/integrations/nextcloud.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+import nextcloudFile from '../../src/lib/server/integrations/nextcloud.js';
 
-test('only images and audio are proxied', () => {
-	for (const t of ['image/jpeg', 'image/webp', 'IMAGE/PNG', 'audio/mpeg', 'audio/flac; charset=binary', 'application/octet-stream']) {
+const nextcloud = prepare(nextcloudFile);
+
+test('only images, audio and video are proxied', () => {
+	for (const t of ['image/jpeg', 'image/webp', 'IMAGE/PNG', 'audio/mpeg', 'audio/flac; charset=binary', 'video/mp4', 'application/octet-stream']) {
 		assert.equal(isProxiedMedia(t), true, t);
 	}
 	for (const t of ['text/html', 'text/html; charset=utf-8', 'application/json', 'application/javascript', '', null]) {
@@ -30,7 +33,7 @@ function thumbnail(config, upstreamUrl) {
 		return new Response('img', { headers: { 'content-type': 'image/png' } });
 	};
 	const id = btoa(upstreamUrl);
-	return nextcloud.proxy.thumbnail.fetch({ config, params: { path: [id] }, fetch }).then((res) => ({ res, calls }));
+	return nextcloud.proxy.thumbnail.fetch({ config, params: { path: [id] }, request: new Request('https://holm.example/x'), fetch }).then((res) => ({ res, calls }));
 }
 
 const config = { url: 'https://cloud.example.org/', username: 'alice', appPassword: 'secret' };

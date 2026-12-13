@@ -11,6 +11,9 @@
 	const DAY = 24 * 60 * 60 * 1000;
 
 	let events = $state([]);
+	// The calendars that couldn't be reached on the last ask.
+	let failed = $state([]);
+	let retrying = $state(false);
 	let now = $state(Date.now());
 	let open = $state(false);
 	let rootEl = $state();
@@ -33,12 +36,20 @@
 			if (!res.ok) return;
 			const data = await res.json();
 			events = data.upcoming || [];
+			failed = data.failed || [];
 		} catch { /* offline: try again on the next poll */ }
+	}
+
+	async function retry() {
+		retrying = true;
+		await refresh();
+		retrying = false;
 	}
 
 	$effect(() => {
 		if (!enabled) {
 			events = [];
+			failed = [];
 			return;
 		}
 		refresh();
@@ -68,6 +79,10 @@
 	// until it ends.
 	const SOON = 10 * 60 * 1000;
 	const soon = $derived(!!next && !next.allDay && next.start - now <= SOON);
+	// With nothing to show and a calendar out of reach, the line says so
+	// rather than disappearing.
+	const unreachable = $derived(!next && failed.length > 0);
+	const failedNames = $derived(new Intl.ListFormat('en', { type: 'conjunction' }).format(failed));
 
 	// Event times match the header's clock.
 	const clock = (t) => formatClock(t, $prefs.timeFormat);
@@ -137,39 +152,50 @@
 	});
 </script>
 
-{#if next}
+{#if next || unreachable}
 	<!-- Phones: static, so the menu hangs from the header's wrap and spans
 	     its full width, edge to edge with the search bar. The wrap's height
 	     includes the header's 1.5rem bottom margin, so the menu backs it out. -->
 	<div class="relative max-md:static flex items-center max-md:items-start gap-1 min-w-0 self-start max-w-full" bind:this={rootEl}>
 		<button
 			bind:this={pillEl}
-			class="upcoming-pill header-trigger items-center animate-fade-in gap-1.5 min-w-0 bg-transparent cursor-pointer font-mono uppercase {soon ? 'text-content' : 'text-content-muted'}"
+			class="upcoming-pill header-trigger items-center animate-fade-in gap-1.5 min-w-0 bg-transparent cursor-pointer font-mono {soon ? 'text-content' : unreachable ? 'text-content-dim' : 'text-content-muted'}"
 			aria-haspopup="dialog"
 			aria-expanded={open}
-			title="Upcoming events"
+			title={unreachable ? `Couldn’t reach ${failedNames}` : 'Upcoming events'}
 			onclick={() => (open = !open)}
 		>
+			{#if unreachable}
+			<svg class="header-glyph opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9.5 13l5 5M14.5 13l-5 5"/></svg>
+			<span class="truncate">Calendar unreachable</span>
+			{:else}
 			<svg class="header-glyph opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
 			<span class="truncate">{next.title}</span>
 			<span class="pill-when shrink-0 tabular-nums {soon ? 'text-content-muted' : 'text-content-dim'}">· {when(next)}</span>
 			<!-- Phones: the time gets a line of its own, so the title keeps its room.
 			     The place is one tap away, in the menu. -->
 			<span class="pill-meta truncate tabular-nums {soon ? 'text-content-muted' : 'text-content-dim'}">{when(next)}</span>
+			{/if}
 		</button>
-		{#if next.call}
+		{#if next?.call}
 			<a class="upcoming-call pill-call" href={next.call} target="_blank" rel="noopener noreferrer" title="Join call · {hostOf(next.call)}" aria-label="Join call on {hostOf(next.call)}">{@render camera()}</a>
 		{/if}
 
 		{#if open}
 			<div
-				class="absolute left-0 max-md:right-0 top-full max-md:top-[calc(100%-1.5rem)] mt-2 z-[70] w-[20rem] max-md:w-auto max-w-[calc(100vw-2rem)] max-md:max-w-none glass-card menu-surface rounded-xl shadow-theme animate-menu-up normal-case tracking-normal text-[0.78rem] font-mono text-content overflow-hidden"
+				class="absolute left-0 max-md:right-0 top-full max-md:top-[calc(100%-1.5rem)] mt-2 z-[70] w-[20rem] max-md:w-auto max-w-[calc(100vw-2rem)] max-md:max-w-none glass-card menu-surface rounded-xl shadow-theme animate-menu-up font-normal text-label font-mono text-content overflow-hidden"
 				role="dialog"
-				aria-label="Upcoming events"
+				aria-label={unreachable ? 'Calendar unreachable' : 'Upcoming events'}
 			>
+				{#if unreachable}
+				<div class="px-4 py-3">
+					<p class="m-0 leading-relaxed text-content-muted">Couldn’t reach {failedNames}. Holm tries again every 5 minutes.</p>
+					<button type="button" class="upcoming-retry mt-3" disabled={retrying} onclick={retry}>{retrying ? 'Trying…' : 'Try again'}</button>
+				</div>
+				{:else}
 				<div class="upcoming-list py-1">
 					{#each groups as g, gi (g.label)}
-						<div class="px-4 pt-2.5 pb-1 text-[0.68rem] uppercase tracking-[0.12em] text-content-dim {gi ? 'border-t border-border-card mt-1' : ''}">{g.label}</div>
+						<div class="px-4 pt-2.5 pb-1 text-caption font-medium text-content-dim {gi ? 'border-t border-border-card mt-1' : ''}">{g.label}</div>
 						{#each g.events as e (e.id)}
 							<div class="upcoming-item">
 							{#if e.detail && e.integrationId}
@@ -190,6 +216,7 @@
 						{/each}
 					{/each}
 				</div>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -206,7 +233,7 @@
 	<span class="min-w-0">
 		<span class="block truncate">{#if e.color}<span class="event-dot" style:background={e.color} aria-hidden="true"></span>{/if}{e.title}</span>
 		{#if e.location}
-			<span class="block truncate text-[0.7rem] text-content-dim">{e.location}</span>
+			<span class="block truncate text-caption text-content-dim">{e.location}</span>
 		{/if}
 	</span>
 {/snippet}
@@ -216,7 +243,8 @@
 	/* A button drops the inherited text-shadow; keep the header's, which
 	   the wallpaper sets so the line reads over a bright photo. */
 	/* The hover pill reaches past the line by its padding (see .header-trigger). */
-	.upcoming-pill { display: flex; max-width: calc(100% + 1.1rem); font-size: 0.82em; letter-spacing: 0.1em; text-shadow: inherit; }
+	.upcoming-pill { display: flex; max-width: calc(100% + 1.1rem); font-size: var(--text-caption); text-shadow: inherit; }
+	@media (max-width: 767px) { .upcoming-pill { font-size: var(--text-micro); } }
 	.pill-meta { display: none; }
 	@media (max-width: 767px) {
 		/* Title over time, flush with the clock: no calendar icon. */
@@ -231,6 +259,17 @@
 	/* The event's account color, the way the Mac marks each calendar. */
 	.event-dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border-radius: 999px; vertical-align: 0.05em; }
 	.upcoming-item:hover { background: var(--color-surface-card-hover); }
+	.upcoming-retry {
+		padding: 5px 12px;
+		border: 1px solid var(--color-border-card);
+		border-radius: 0.5rem;
+		background: transparent;
+		color: var(--color-content);
+		font: inherit;
+		cursor: pointer;
+	}
+	.upcoming-retry:hover:not(:disabled) { background: var(--color-surface-card-hover); }
+	.upcoming-retry:disabled { color: var(--color-content-dim); cursor: default; }
 	.upcoming-call {
 		display: flex;
 		align-items: center;

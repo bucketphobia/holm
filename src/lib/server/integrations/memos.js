@@ -1,6 +1,6 @@
 import { progressOf, sameTask, setTask, tasksOf } from '../../checklist.js';
 
-// Memos integration adapter.
+// Memos integration.
 //
 // Surfaces:
 //   - searchProviders.memos — searches the user's own memos by content
@@ -24,42 +24,33 @@ const API_PATHS = ['/api', '/api/v1'];
 // Memo IDs are short base58-ish strings; anything else isn't one.
 const MEMO_UID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields }) => ({
+	contract: 1,
 	id: 'memos',
 	name: 'Memos',
 	// dashboard-icons' memos.svg is ~240 KB, over the icon proxy's cap.
 	icon: '/api/icon/lucide/notebook-pen',
 	shortcut: 'memo',
 	description: 'Self-hosted note taking',
+	auth: auth.bearer('apiKey'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Memos URL',
-			required: true,
-			placeholder: 'https://memos.example.com',
-			help: 'Base URL of your Memos server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'apiKey',
-			type: 'secret',
-			label: 'Access Token',
-			required: true,
+		fields.url('Memos'),
+		fields.secret('apiKey', 'Access Token', {
 			help: '1. Open **Settings** → **Access Tokens**\n2. Click **Create**, name it and pick an expiry\n3. Copy the token',
-			helpUrl: { baseKey: 'url', path: '/setting#access-token', label: 'Open Memos settings' }
-		}
+			helpUrl: { path: '/setting#access-token', label: 'Open Memos settings' }
+		})
 	],
 
-	async test({ config, fetch }) {
+	// Not the standard test: auth/me moved between releases (see fetchMe), and
+	// a 404 on both paths means a Memos too old.
+	async test({ api, config }) {
 		if (!config?.url || !config?.apiKey) {
 			return { ok: false, message: 'URL and access token are required' };
 		}
-		const base = stripTrailingSlash(config.url);
 		try {
-			const { res } = await fetchMe(base, config, fetch);
+			const { res } = await fetchMe(api);
 			if (!res.ok) {
 				if (res.status === 401 || res.status === 403) {
 					return { ok: false, message: 'Access token rejected — check that it is valid and not expired' };
@@ -80,27 +71,19 @@ const adapter = {
 	searchProviders: {
 		memos: {
 			label: 'Memos',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
+			kind: 'note',
+			async query({ api, config, query, limit }) {
 				if (!config?.url || !config?.apiKey) return { results: [] };
 				const trimmed = (query || '').trim();
 				if (!trimmed) return { results: [] };
 
-				const base = stripTrailingSlash(config.url);
-				const { api, filter: creator } = await userOf(base, config, fetch);
+				const base = api.base;
+				const { prefix, filter: creator } = await userOf(api, config);
 				// JSON string escapes are valid CEL string escapes.
-				const params = new URLSearchParams({
-					filter: `${creator} && content.contains(${JSON.stringify(trimmed)})`,
-					pageSize: String(Math.min(limit || 10, 25))
+				const data = await api.get(`${prefix}/memos`, {
+					query: { filter: `${creator} && content.contains(${JSON.stringify(trimmed)})`, pageSize: Math.min(limit || 10, 25) }
 				});
-				const res = await fetch(`${base}${api}/memos?${params}`, {
-					method: 'GET',
-					headers: authHeaders(config)
-				});
-				if (!res.ok) {
-					throw new Error(`Memos search failed: ${res.status}`);
-				}
-				const memos = (await res.json())?.memos || [];
+				const memos = data?.memos || [];
 				return {
 					results: memos.map((memo) => {
 						const { title, rest } = splitSnippet(memo);
@@ -113,7 +96,7 @@ const adapter = {
 							openLabel: 'Open in Memos',
 							detail: { uid },
 							tags: memo.tags || [],
-							meta: { kind: 'document', progress: progressOf(memo.content) }
+							meta: { progress: progressOf(memo.content) }
 						};
 					})
 				};
@@ -125,23 +108,22 @@ const adapter = {
 	 * A memo in full: its Markdown without the heading or tag line the title
 	 * and tags already show, and its checklist live (actions.check saves it).
 	 */
-	async details({ config, params, fetch }) {
+	async details({ api, config, params }) {
 		if (!config?.url || !config?.apiKey || !MEMO_UID.test(params?.uid || '')) return null;
-		const base = stripTrailingSlash(config.url);
-		const memo = await getMemo(base, config, fetch, params.uid);
+		const memo = await getMemo(api, config, params.uid);
 		const { title } = splitSnippet(memo);
 		const progress = progressOf(memo.content);
 		const edited = memo.updateTime && formatDate(memo.updateTime) !== formatDate(memo.createTime);
+		// The breadcrumb names the app, so the facts start at the dates.
 		return {
 			title,
 			facts: [
-				'Memos',
-				memo.createTime ? `Created ${formatDate(memo.createTime)}` : '',
-				edited ? `Edited ${formatDate(memo.updateTime)}` : '',
-				progress ? `${progress.done} of ${progress.total} done` : ''
+				memo.createTime && { label: 'Created', at: memo.createTime },
+				edited && { label: 'Edited', at: memo.updateTime },
+				progress ? `${progress.done} of ${progress.total} done` : '',
+				memo.pinned && { text: 'Pinned', icon: 'pin' }
 			].filter(Boolean),
-			pinned: !!memo.pinned,
-			genres: memo.tags || [],
+			chips: memo.tags || [],
 			markdown: bodyOf(memo.content || '', title),
 			checklist: { key: 'check', params: { uid: params.uid } }
 		};
@@ -154,13 +136,13 @@ const adapter = {
 		 * the line no longer reads `text`, nothing is saved.
 		 */
 		check: {
-			async run({ config, params, fetch }) {
+			async run({ api, config, params }) {
 				const { uid, index, checked, text } = params || {};
 				if (!config?.url || !config?.apiKey || !MEMO_UID.test(uid || '') || !Number.isInteger(index) || index < 0 || typeof checked !== 'boolean') {
 					return { ok: false, message: 'Invalid checklist item' };
 				}
 				try {
-					return await saveTask(stripTrailingSlash(config.url), config, fetch, { uid, index, checked, text });
+					return await saveTask(api, config, { uid, index, checked, text });
 				} catch (err) {
 					// No answer at all (down, offline, timed out) reads as a connection
 					// error; an answer Memos gave keeps its own message.
@@ -171,24 +153,22 @@ const adapter = {
 				}
 			}
 		}
-	},
-
-	widgets: {}
-};
+	}
+});
 
 // Re-reads the memo, then saves task `index` if its line still reads `text`.
-async function saveTask(base, config, fetch, { uid, index, checked, text }) {
-	const memo = await getMemo(base, config, fetch, uid);
+async function saveTask(api, config, { uid, index, checked, text }) {
+	const memo = await getMemo(api, config, uid);
 	const task = tasksOf(memo.content)[index];
 	if (!task || !sameTask(task.text, text)) {
 		return { ok: false, message: 'This memo changed in Memos. Go back and open it again.' };
 	}
 	if (task.checked === checked) return { ok: true, message: 'Saved' };
-	const { api } = await userOf(base, config, fetch);
-	const res = await fetch(`${base}${api}/memos/${encodeURIComponent(uid)}?updateMask=content`, {
+	const { prefix } = await userOf(api, config);
+	const res = await api.fetch(`${prefix}/memos/${encodeURIComponent(uid)}?updateMask=content`, {
 		method: 'PATCH',
-		headers: { ...authHeaders(config), 'content-type': 'application/json' },
-		body: JSON.stringify({ content: setTask(memo.content, index, checked) })
+		accept: 'application/json',
+		body: { content: setTask(memo.content, index, checked) }
 	});
 	if (!res.ok) {
 		if (res.status === 401 || res.status === 403) return { ok: false, message: 'Memos refused the change. Check the access token.' };
@@ -198,21 +178,21 @@ async function saveTask(base, config, fetch, { uid, index, checked, text }) {
 }
 
 // auth/me on the first API path that has it: /api from 26.10, /api/v1 before.
-async function fetchMe(base, config, fetch) {
+async function fetchMe(api) {
 	let res;
-	for (const api of API_PATHS) {
-		res = await fetch(`${base}${api}/auth/me`, { method: 'GET', headers: authHeaders(config) });
-		if (res.status !== 404) return { api, res };
+	for (const prefix of API_PATHS) {
+		res = await api.fetch(`${prefix}/auth/me`, { accept: 'application/json' });
+		if (res.status !== 404) return { prefix, res };
 	}
-	return { api: API_PATHS[API_PATHS.length - 1], res };
+	return { prefix: API_PATHS[API_PATHS.length - 1], res };
 }
 
-async function userOf(base, config, fetch) {
+async function userOf(api, config) {
 	const cacheKey = `${config.url}:${config.apiKey}`;
 	const cached = userCache.get(cacheKey);
 	if (cached && Date.now() < cached.expiresAt) return cached;
 
-	const { api, res } = await fetchMe(base, config, fetch);
+	const { prefix, res } = await fetchMe(api);
 	if (!res.ok) throw new Error(`Memos auth/me failed: ${res.status}`);
 	const user = (await res.json())?.user;
 	const name = user?.name || '';
@@ -224,14 +204,14 @@ async function userOf(base, config, fetch) {
 	} else {
 		throw new Error('Memos 0.26 or later is required');
 	}
-	const entry = { api, filter, expiresAt: Date.now() + USER_CACHE_TTL_MS };
+	const entry = { prefix, filter, expiresAt: Date.now() + USER_CACHE_TTL_MS };
 	userCache.set(cacheKey, entry);
 	return entry;
 }
 
-async function getMemo(base, config, fetch, uid) {
-	const { api } = await userOf(base, config, fetch);
-	const res = await fetch(`${base}${api}/memos/${encodeURIComponent(uid)}`, { method: 'GET', headers: authHeaders(config) });
+async function getMemo(api, config, uid) {
+	const { prefix } = await userOf(api, config);
+	const res = await api.fetch(`${prefix}/memos/${encodeURIComponent(uid)}`, { accept: 'application/json' });
 	if (!res.ok) throw new Error(res.status === 404 ? 'This memo is gone from Memos' : `Memos answered ${res.status}`);
 	return await res.json();
 }
@@ -272,15 +252,3 @@ function formatDate(iso) {
 	return d.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
-function authHeaders(config) {
-	return {
-		Authorization: `Bearer ${config.apiKey}`,
-		accept: 'application/json'
-	};
-}
-
-export default adapter;

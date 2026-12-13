@@ -102,7 +102,7 @@ export async function DELETE({ cookies, url, params, fetch }) {
 
 	// An integration Holm connects on its own (Seerr) keeps an empty row, so
 	// it stays disconnected instead of reconnecting on the next page load.
-	if (adapter.connectFromLinked) {
+	if (adapter.linked?.connect) {
 		await upsertConnection(user.username, adapter.id, { config: {}, surfaces: {} });
 	} else {
 		await deleteConnection(user.username, adapter.id);

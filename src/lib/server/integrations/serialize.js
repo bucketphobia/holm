@@ -6,6 +6,8 @@
 //   2. Redact secret fields to a fixed bullet string so credentials never
 //      leak through API responses.
 
+import { SEARCH_OPTIONS } from '../../integrations/resultTypes.js';
+
 const REDACTED = '••••••••';
 
 export function adapterToClient(adapter, { icon, name, tip, shortcut } = {}) {
@@ -31,11 +33,12 @@ export function adapterToClient(adapter, { icon, name, tip, shortcut } = {}) {
 			hidden: !!f.hidden
 		})),
 		signIn: adapter.signIn ? { label: adapter.signIn.label, help: adapter.signIn.help || '' } : null,
-		linkedTo: adapter.linkedTo || null,
+		linkedTo: adapter.linked?.to || null,
 		searchProviders: Object.fromEntries(
 			Object.entries(adapter.searchProviders || {}).map(([key, p]) => [
 				key,
-				{ label: p.label, mode: p.mode, kind: p.kind || null, layout: p.layout || null, shelf: p.shelf || null, scoped: !!p.scoped, plainOnly: !!p.plainOnly, filters: !!p.filters, delay: p.delay || 0 }
+				// Every search option but the functions, which stay on the server.
+				Object.fromEntries(SEARCH_OPTIONS.filter((o) => typeof p[o] !== 'function').map((o) => [o, p[o] ?? null]))
 			])
 		),
 		widgets: Object.entries(adapter.widgets || {}).map(([key, w]) => ({
@@ -47,7 +50,9 @@ export function adapterToClient(adapter, { icon, name, tip, shortcut } = {}) {
 		// Shared integrations have nothing for the user to connect: Settings
 		// shows this line, and their ⋯ menu opens only the Use for switches.
 		operatorNote: adapter.shared ? 'Set by your admin' : null,
-		multiAccount: !!adapter.multiAccount
+		multiAccount: !!adapter.multiAccount,
+		// Loaded from the operator's integrations_dir, not shipped with Holm.
+		custom: !!adapter.custom
 	};
 }
 

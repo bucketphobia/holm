@@ -1,9 +1,12 @@
 import { getIntegrationsConfig } from '../config.js';
+import { textHtml } from './forge.js';
 
-// Planka integration adapter.
+// Planka integration.
 //
 // Surfaces:
 //   - searchProviders.cards — searches cards by name across all accessible boards
+//   - details — a card's board, list, people, labels, due date, task lists
+//               and comments
 //
 // Each user connects with their own Planka API key. Planka only lets admins
 // create keys, so a Planka admin makes one for each user.
@@ -11,6 +14,23 @@ import { getIntegrationsConfig } from '../config.js';
 //
 // Planka has no search API, so we fetch all cards from all boards and
 // filter by name locally. Card counts are typically small (<500).
+
+// Planka's ids (a card's, a board's) are 64-bit numbers, sent as strings.
+const CARD_ID = /^\d{1,20}$/;
+const COMMENTS = 30;
+
+// Planka names its label colours; these are the swatches its web app paints
+// them with (client/src/styles.module.scss).
+const LABEL_COLORS = {
+	'muddy-grey': '#69655a', 'autumn-leafs': '#c9b037', 'morning-sky': '#52b9d5', 'antique-blue': '#6c99bb', 'egg-yellow': '#f9c423',
+	'desert-sand': '#fad371', 'dark-granite': '#8b8680', 'fresh-salad': '#ced85e', 'lagoon-blue': '#109dc0', 'midnight-blue': '#0a63a0',
+	'light-orange': '#fdae5f', 'pumpkin-orange': '#ed9223', 'light-concrete': '#afb0a4', 'sunny-grass': '#beca02', 'navy-blue': '#1d7299',
+	'lilac-eyes': '#406cbd', 'apricot-red': '#fc736c', 'orange-peel': '#de692f', 'bright-moss': '#96b352', 'deep-ocean': '#004c70',
+	'summer-sky': '#5d9cec', 'berry-red': '#e83855', 'light-cocoa': '#a85540', 'grey-stone': '#aab2bd', 'tank-green': '#8aa177',
+	'coral-green': '#2b6a6c', 'sugar-plum': '#7e86c7', 'pink-tulip': '#e34f7c', 'shady-rust': '#87564a', 'wet-rock': '#83949b',
+	'wet-moss': '#4a8753', 'turquoise-sea': '#00858a', 'lavender-fields': '#b287bd', 'piggy-red': '#f97394', 'light-mud': '#c7a57a',
+	'gun-metal': '#4f6573', 'modern-green': '#77ce87', 'french-coast': '#00b4b1', 'sweet-lilac': '#975298', 'red-burgundy': '#ad5f7d'
+};
 
 // Simple TTL cache: key → { cards, expiresAt }
 const cardCache = new Map();
@@ -36,10 +56,10 @@ function setCachedCards(cacheKey, cards) {
 // cold join the crawl already running instead of each starting their own.
 const inFlight = new Map();
 
-function loadCards(cacheKey, base, config, fetch) {
+function loadCards(cacheKey, api) {
 	let pending = inFlight.get(cacheKey);
 	if (!pending) {
-		pending = fetchAllCards(base, config, fetch)
+		pending = fetchAllCards(api)
 			.then((cards) => {
 				setCachedCards(cacheKey, cards);
 				return cards;
@@ -50,70 +70,41 @@ function loadCards(cacheKey, base, config, fetch) {
 	return pending;
 }
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields }) => ({
+	contract: 1,
 	id: 'planka',
 	name: 'Planka',
-	icon: 'di:planka',
 	shortcut: 'p',
 	description: 'Kanban boards with card search',
+	auth: auth.header('X-Api-Key', 'apiKey'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Planka URL',
-			required: true,
-			placeholder: 'https://planka.example.com',
-			help: 'Base URL of your Planka server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'apiKey',
-			type: 'secret',
-			label: 'API Key',
-			required: true,
-			help: 'Ask your administrator to create an API key for you in Planka settings.'
-		}
+		fields.url('Planka'),
+		fields.apiKey({ help: 'Ask your administrator to create an API key for you in Planka settings.' })
 	],
 
-	async test({ config, fetch }) {
-		if (!config?.url || !config?.apiKey) {
-			return { ok: false, message: 'URL and API key are required' };
-		}
-		const base = stripTrailingSlash(config.url);
-		try {
-			const res = await fetch(`${base}/api/projects`, {
-				method: 'GET',
-				headers: authHeaders(config)
-			});
-			if (!res.ok) {
-				if (res.status === 401) {
-					return { ok: false, message: 'API key rejected — contact your administrator' };
-				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
-			}
-			const data = await res.json();
+	test: {
+		path: '/api/projects',
+		rejected: 'API key rejected — contact your administrator',
+		ok: (data) => {
 			const projects = data?.items || [];
-			return { ok: true, message: `Connected — ${projects.length} project${projects.length !== 1 ? 's' : ''} accessible` };
-		} catch (err) {
-			return { ok: false, message: `Connection failed: ${err.message}` };
+			return `Connected — ${projects.length} project${projects.length !== 1 ? 's' : ''} accessible`;
 		}
 	},
 
 	searchProviders: {
 		cards: {
 			label: 'Cards',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
-				if (!config?.url || !config?.apiKey) return { results: [] };
+			kind: 'card',
+			async query({ api, config, query, limit }) {
 				const trimmed = (query || '').trim().toLowerCase();
 				if (!trimmed) return { results: [] };
 
-				const base = stripTrailingSlash(config.url);
+				const base = api.base;
 				const cacheKey = `${config.url}:${config.apiKey}`;
 
-				const allCards = getCachedCards(cacheKey) || (await loadCards(cacheKey, base, config, fetch));
+				const allCards = getCachedCards(cacheKey) || (await loadCards(cacheKey, api));
 
 				// Filter by name, exclude closed cards
 				const matches = allCards
@@ -138,7 +129,8 @@ const adapter = {
 							subtitle,
 							href: `${base}/cards/${card.id}`,
 							tags: card.labelNames || [],
-							meta: { kind: 'card' }
+							openLabel: 'Open in Planka',
+							...(CARD_ID.test(String(card.id)) ? { detail: { id: String(card.id) } } : {})
 						};
 					})
 				};
@@ -146,22 +138,76 @@ const adapter = {
 		}
 	},
 
-	widgets: {}
-};
+	/**
+	 * A card (`{ id }`): the card brings its people, labels and task lists by
+	 * id, its board their names and the list's, and the comments come last
+	 * first.
+	 */
+	async details({ api, params }) {
+		if (!CARD_ID.test(params?.id || '')) return null;
+		const card = await api.get(`/api/cards/${params.id}`);
+		const c = card?.item;
+		if (!c?.id) return null;
+		const [board, comments] = await Promise.all([
+			CARD_ID.test(String(c.boardId)) ? api.get(`/api/boards/${c.boardId}`).catch(() => null) : null,
+			api.get(`/api/cards/${params.id}/comments`).catch(() => null)
+		]);
+		const inc = card.included || {};
+		const users = new Map([...(board?.included?.users || []), ...(inc.users || []), ...(comments?.included?.users || [])].map((u) => [u.id, u]));
+		const labels = new Map((board?.included?.labels || []).map((l) => [l.id, l]));
+		const list = (board?.included?.lists || []).find((l) => l.id === c.listId);
+		const project = board?.included?.projects?.[0];
+		const person = (id) => nameOf(users.get(id));
+		const members = (inc.cardMemberships || []).map((m) => person(m.userId)).filter(Boolean).map((text) => ({ text, initials: initialsOf(text) }));
+		const cardLabels = (inc.cardLabels || []).map((cl) => labels.get(cl.labelId)).filter((l) => l?.name).map((l) => ({ text: l.name, color: LABEL_COLORS[l.color] || null }));
+		const tasks = inc.tasks || [];
+		const done = tasks.filter((t) => t.isCompleted).length;
+		const due = c.dueDate ? new Date(c.dueDate) : null;
+		const overdue = due && !c.isDueCompleted && due < new Date();
+		return {
+			title: c.name || 'Untitled',
+			facts: [c.updatedAt || c.createdAt ? { label: 'Updated', at: c.updatedAt || c.createdAt } : ''].filter(Boolean),
+			fields: [
+				board?.item?.name && { label: 'Board', value: board.item.name, ...(project?.name ? { note: project.name } : {}) },
+				list?.name && { label: 'List', value: list.name },
+				members.length && { label: 'Members', chips: members },
+				cardLabels.length && { label: 'Labels', chips: cardLabels },
+				due && { label: 'Due', at: c.dueDate, ...(c.isDueCompleted ? { note: 'Done' } : {}), ...(overdue ? { warn: true } : {}) },
+				tasks.length && { label: 'Tasks', value: `${done} of ${tasks.length} done` },
+				person(c.creatorUserId) && { label: 'Created by', value: person(c.creatorUserId) }
+			].filter(Boolean),
+			markdown: [(c.description || '').trim(), ...taskListsMarkdown(inc.taskLists || [], tasks)].filter(Boolean).join('\n\n') || undefined,
+			comments: (comments?.items || [])
+				.filter((m) => m?.text?.trim())
+				.slice(0, COMMENTS)
+				.map((m) => ({ author: person(m.userId) || 'Someone', at: m.createdAt, html: textHtml(m.text) }))
+		};
+	}
+});
 
-async function fetchAllCards(base, config, fetch) {
-	const projRes = await fetch(`${base}/api/projects`, {
-		method: 'GET',
-		headers: authHeaders(config)
+// Each task list as a heading and its tasks as read-only boxes, in Planka's order.
+function taskListsMarkdown(taskLists, tasks) {
+	const byPosition = (a, b) => (a.position ?? 0) - (b.position ?? 0);
+	const line = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim();
+	return [...taskLists].sort(byPosition).map((tl) => {
+		const items = tasks.filter((t) => t.taskListId === tl.id).sort(byPosition).map((t) => `- [${t.isCompleted ? 'x' : ' '}] ${line(t.name)}`);
+		return items.length ? [`**${line(tl.name) || 'Tasks'}**`, '', ...items].join('\n') : '';
 	});
-	if (!projRes.ok) throw new Error(`Planka projects failed: ${projRes.status}`);
-	const projects = (await projRes.json())?.items || [];
+}
+
+function nameOf(u) {
+	return u?.name || u?.username || '';
+}
+
+function initialsOf(name) {
+	return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+}
+
+async function fetchAllCards(api) {
+	const projects = (await api.get('/api/projects'))?.items || [];
 
 	const projFetches = projects.map(async (proj) => {
-		const res = await fetch(`${base}/api/projects/${proj.id}`, {
-			method: 'GET',
-			headers: authHeaders(config)
-		});
+		const res = await api.fetch(`/api/projects/${proj.id}`, { accept: 'application/json' });
 		if (!res.ok) return [];
 		const data = await res.json();
 		return (data?.included?.boards || []).map((b) => ({ ...b, projectName: proj.name }));
@@ -169,10 +215,7 @@ async function fetchAllCards(base, config, fetch) {
 	const allBoards = (await Promise.all(projFetches)).flat();
 
 	const boardFetches = allBoards.map(async (board) => {
-		const res = await fetch(`${base}/api/boards/${board.id}`, {
-			method: 'GET',
-			headers: authHeaders(config)
-		});
+		const res = await api.fetch(`/api/boards/${board.id}`, { accept: 'application/json' });
 		if (!res.ok) return [];
 		const data = await res.json();
 		const cards = data?.included?.cards || [];
@@ -201,16 +244,3 @@ async function fetchAllCards(base, config, fetch) {
 
 	return (await Promise.all(boardFetches)).flat();
 }
-
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
-function authHeaders(config) {
-	return {
-		'X-Api-Key': config.apiKey,
-		accept: 'application/json'
-	};
-}
-
-export default adapter;

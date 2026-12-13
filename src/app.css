@@ -6,7 +6,11 @@
 @import "@fontsource/jetbrains-mono/700.css";
 
 @theme {
-	--font-mono: var(--font-family, 'JetBrains Mono'), monospace;
+	/* The app's text font, despite the name (Holm was all mono once): the device's own
+	   font unless branding.font.family sets one. */
+	--font-mono: var(--font-family, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+	/* code, pre, kbd and samp (Tailwind's base style): the device's mono, not the text font. */
+	--default-mono-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--color-green-custom: #67ab95;
 	--breakpoint-xs: 480px;
 
@@ -36,6 +40,12 @@
 	--color-content: var(--text);
 	--color-content-muted: var(--text-muted);
 	--color-content-dim: var(--text-dim);
+	/* Status text: one colour per meaning, with a darker value on Light so
+	   it holds 4.5:1 there. */
+	--color-warn: var(--warn-text);
+	--color-caution: var(--caution-text);
+	--color-success: var(--success-text);
+	--color-info: var(--info-text);
 	/* Borders */
 	--color-border-card: var(--card-border);
 	--color-border-input: var(--input-border);
@@ -68,10 +78,14 @@
 	--blur-glass: 16px;
 	--blur-hero: 24px;
 
-	/* Shadow scale — generates shadow-{flat,rest,lift,bloom}. */
+	/* Shadow scale — generates shadow-{flat,rest,lift,bloom}, with
+	   shadow-theme on top for dialogs. By elevation: rest for buttons,
+	   lift for menus, popovers and toasts, theme for dialogs. The two lower
+	   steps pair a soft cast shadow with a tight dark one at the edge; it
+	   fades out as the surface rises. */
 	--shadow-flat: 0 0 0 0 transparent;
-	--shadow-rest: 0 4px 12px -4px var(--shadow);
-	--shadow-lift: 0 12px 32px -10px var(--shadow), inset 0 1px 0 var(--shadow-inset-hi);
+	--shadow-rest: 0 1px 2px var(--shadow-tight), 0 4px 12px -4px var(--shadow);
+	--shadow-lift: 0 2px 4px -2px var(--shadow-tight), 0 12px 32px -10px var(--shadow), inset 0 1px 0 var(--shadow-inset-hi);
 	--shadow-bloom: 0 24px 60px -12px var(--shadow), 0 0 0 1px var(--bloom-ring), inset 0 1px 0 var(--shadow-inset-hi);
 
 	/* Border radii — overrides Tailwind's defaults so rounded-md, lg, xl
@@ -81,21 +95,13 @@
 	--radius-lg: 14px;
 	--radius-xl: 20px;
 	--radius-pill: 9999px;
+	/* Tailwind's own 2xl (16px) would sit under xl here; keep the scale
+	   in order. App icons are squircles at a fixed proportion. */
+	--radius-2xl: var(--radius-xl);
+	--radius-icon: 24%;
 
-	/* Type scale — generates text-{micro,caption,label,body,title,display}.
-	   Each pairs a font-size with its line-height per Tailwind v4 convention. */
-	--text-micro: 0.6rem;
-	--text-micro--line-height: 1;
-	--text-caption: 0.7rem;
-	--text-caption--line-height: 1.3;
-	--text-label: 0.78rem;
-	--text-label--line-height: 1.4;
-	--text-body: 0.85rem;
-	--text-body--line-height: 1.5;
-	--text-title: 1.15rem;
-	--text-title--line-height: 1.3;
-	--text-display: 1.5rem;
-	--text-display--line-height: 1.2;
+	/* Type: Tailwind's own scale (text-xs, sm, base, lg, xl, 2xl … 9xl),
+	   with its line-heights; no sizes of Holm's own. */
 
 	/* Motion — generates ease-standard. Durations stay as Tailwind
 	   defaults (duration-150, duration-200, duration-300) but the
@@ -140,6 +146,12 @@
 	   wallpaper, where the darker greys sank into the blur. */
 	--text-muted: #e4e4e7;
 	--text-dim: #bcbcc4;
+	--warn-text: #f87171;
+	--caution-text: #fbbf24;
+	--success-text: #34d399;
+	--info-text: #60a5fa;
+	--accent-text: var(--accent, #f5b942);
+	--on-accent: #09090b;
 	--card-bg: rgba(255, 255, 255, 0.08);
 	--card-bg-strong: rgba(255, 255, 255, 0.12);
 	--card-border: rgba(255, 255, 255, 0.12);
@@ -157,6 +169,7 @@
 	--pill-border: rgba(255, 255, 255, 0.2);
 	--pill-bg: rgba(255, 255, 255, 0.15);
 	--shadow: rgba(0, 0, 0, 0.3);
+	--shadow-tight: rgba(0, 0, 0, 0.25);
 	--settings-btn-bg: rgba(255, 255, 255, 0.08);
 	--icon-filter-white: brightness(0) invert(1);
 	--icon-filter-grayed: brightness(0) invert(1) opacity(0.5);
@@ -176,7 +189,7 @@
 
 	/* Hero search palette + default app tile. The :root values target the
 	   "auto / dynamic" theme. The open palette uses the same clear glass as
-	   the modals (.glass-card), so it reads as one of them; the page behind
+	   the cards (.glass-card), so it reads as one of them; the page behind
 	   is already dimmed and blurred while search is open.
 	   .theme-dark below flips the tile to a dark variant for the
 	   no-wallpaper dark theme. The bar's interior (text/icons/kbd/chip) is
@@ -184,11 +197,15 @@
 	   --hero-search-* tokens. */
 	--hero-search-border: var(--glass-border);
 	--hero-search-text: #fafafa;
-	--hero-search-text-dim: rgba(255, 255, 255, 0.64);
-	--hero-search-text-strong: rgba(255, 255, 255, 0.85);
+	--hero-search-glyph-filter: brightness(0) invert(1);
+	--hero-search-text-dim: #bcbcc4;
+	--hero-search-text-strong: #fafafa;
 	--hero-search-chip-bg: rgba(255, 255, 255, 0.06);
 	--hero-search-chip-border: rgba(255, 255, 255, 0.10);
 	--tile-bg-default: #ffffff;
+	/* A Lucide glyph on the default tile follows the tile, not the theme:
+	   dark on the white tile, light on the dark one (.lucide-glyph). */
+	--tile-glyph-filter: brightness(0);
 }
 
 /* Explicit Dark theme — the operator/user picked Dark, no wallpaper, so
@@ -197,11 +214,13 @@
 .theme-dark {
 	--hero-search-border: var(--glass-border);
 	--hero-search-text: #fafafa;
-	--hero-search-text-dim: rgba(255, 255, 255, 0.64);
-	--hero-search-text-strong: rgba(255, 255, 255, 0.85);
+	--hero-search-glyph-filter: brightness(0) invert(1);
+	--hero-search-text-dim: #bcbcc4;
+	--hero-search-text-strong: #fafafa;
 	--hero-search-chip-bg: rgba(255, 255, 255, 0.06);
 	--hero-search-chip-border: rgba(255, 255, 255, 0.10);
 	--tile-bg-default: rgba(255, 255, 255, 0.06);
+	--tile-glyph-filter: brightness(0) invert(1);
 }
 
 /* Auto theme, resting bar: milky frosted glass. Mostly-opaque white with
@@ -214,11 +233,12 @@ body:not(.theme-dark):not(.theme-light) .hero-search:not(.is-open) .hero-search-
 	--hero-search-bg: rgba(255, 255, 255, 0.78);
 	--hero-search-border: rgba(255, 255, 255, 0.6);
 	--hero-search-text: #18181b;
-	--hero-search-text-dim: rgba(0, 0, 0, 0.5);
-	--hero-search-text-strong: rgba(0, 0, 0, 0.85);
+	--hero-search-glyph-filter: brightness(0);
+	--hero-search-text-dim: #52525b;
+	--hero-search-text-strong: #18181b;
 	--hero-search-chip-bg: rgba(0, 0, 0, 0.05);
 	--hero-search-chip-border: rgba(0, 0, 0, 0.10);
-	box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45);
+	box-shadow: var(--shadow-control);
 }
 body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='clear']:not(.is-open) .hero-search-form {
 	--hero-search-bg: rgba(255, 255, 255, 0.42);
@@ -234,6 +254,12 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	--text: #18181b;
 	--text-muted: #3f3f46;
 	--text-dim: #52525b;
+	--warn-text: #b91c1c;
+	--caution-text: #b45309;
+	--success-text: #047857;
+	--info-text: #1d4ed8;
+	/* The accent, darkened to read on white; follows a custom accent. */
+	--accent-text: color-mix(in oklab, var(--accent, #f5b942) 60%, black);
 	--card-bg: rgba(0, 0, 0, 0.05);
 	--card-bg-strong: rgba(0, 0, 0, 0.1);
 	--card-border: rgba(0, 0, 0, 0.12);
@@ -249,6 +275,7 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	--pill-border: rgba(0, 0, 0, 0.25);
 	--pill-bg: rgba(0, 0, 0, 0.1);
 	--shadow: rgba(0, 0, 0, 0.08);
+	--shadow-tight: rgba(0, 0, 0, 0.08);
 	--settings-btn-bg: rgba(0, 0, 0, 0.08);
 	--icon-filter-white: brightness(0);
 	--icon-filter-grayed: brightness(0) opacity(0.5);
@@ -293,8 +320,9 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	   matching the white menu surface there. */
 	--hero-search-border: rgba(0, 0, 0, 0.10);
 	--hero-search-text: #18181b;
-	--hero-search-text-dim: rgba(0, 0, 0, 0.45);
-	--hero-search-text-strong: rgba(0, 0, 0, 0.85);
+	--hero-search-glyph-filter: brightness(0);
+	--hero-search-text-dim: #52525b;
+	--hero-search-text-strong: #18181b;
 	--hero-search-chip-bg: rgba(0, 0, 0, 0.05);
 	--hero-search-chip-border: rgba(0, 0, 0, 0.10);
 	--tile-bg-default: #ffffff;
@@ -311,6 +339,8 @@ body {
 	overflow-x: hidden;
 	max-width: 100vw;
 }
+/* Emphasis at the scale's heaviest weight: nothing on screen draws at 700. */
+b, strong { font-weight: 600; }
 
 /* iOS 27 draws its own blur over the top of an installed web app, and
    backdrop-filter can't turn it off because the OS paints it, not the page.
@@ -342,20 +372,24 @@ body {
 .theme-light .login-overlay {
 	background: linear-gradient(to right, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0.25) 100%);
 }
-.login-btn {
+/* The primary button: solid, the page's text colour as its fill. One per
+   view; everything else is a secondary (outline) or a ghost. */
+.login-btn, .btn-primary {
 	background: white;
 	color: #09090b;
+	border-color: transparent;
 }
-.login-btn:hover:not(:disabled) {
+.login-btn:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
 	background: #e4e4e7;
 }
-.theme-light .login-btn {
+.theme-light .login-btn, .theme-light .btn-primary {
 	background: #18181b;
 	color: white;
 }
-.theme-light .login-btn:hover:not(:disabled) {
+.theme-light .login-btn:hover:not(:disabled), .theme-light .btn-primary:hover:not(:disabled) {
 	background: #27272a;
 }
+.login-btn:focus-visible, .btn-primary:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
 .dot-active {
 	background: #fafafa;
 }
@@ -388,10 +422,10 @@ body {
 }
 
 /* Glass — the login card's frosted recipe, shared by every card, modal,
-   menu and popover. Modals sit on the light modal veil, so they take the
-   login card's clear glass. Menus, popovers and the search palette open
-   over white tiles with no veil, so they get the same blur with a darker
-   tint to keep their text readable. */
+   menu and popover. Cards take the clear tint. Modals, menus, popovers,
+   the player and the account button take the darker menu tint
+   (.menu-surface), with the same blur, so they read as one surface and
+   their text stays readable over white tiles. */
 :root {
 	--glass-bg: rgba(255, 255, 255, 0.08);
 	--glass-menu-bg: rgba(28, 28, 32, 0.58);
@@ -440,10 +474,17 @@ html[data-glass='solid'] body.theme-light {
 	background: var(--glass-bg);
 	backdrop-filter: var(--glass-blur);
 	border: 1px solid var(--glass-border);
-	box-shadow: var(--shadow-theme);
+	box-shadow: var(--shadow-lift);
 }
+/* This rule sits outside Tailwind's layers, so it beats the shadow-*
+   utilities; repeat the two other steps here for glass that uses them. */
+.glass-card.shadow-rest { box-shadow: var(--shadow-rest); }
+.glass-card.shadow-theme { box-shadow: var(--shadow-theme); }
+/* Medium (500) is the base weight on menus and modals: regular reads thin
+   as small light text on glass. Headings inside keep their own weights. */
 .glass-card.menu-surface {
 	background: var(--glass-menu-bg);
+	font-weight: 500;
 }
 
 /* Search transparency. The search bar carries its own glass level in
@@ -453,6 +494,9 @@ html[data-glass='solid'] body.theme-light {
    --hero-search-bg is worked out again from it here. */
 .hero-search {
 	--hero-search-bg: var(--glass-bg);
+}
+.hero-search.is-open {
+	--hero-search-bg: var(--glass-menu-bg);
 }
 .hero-search[data-glass='solid'] {
 	--glass-bg: rgba(9, 9, 11, 0.75);
@@ -503,7 +547,7 @@ html[data-glass='solid'] body.theme-light {
 	appearance: none;
 	width: 1rem;
 	height: 1rem;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--glass-border);
 	background: var(--glass-bg);
 	display: grid;
@@ -525,6 +569,9 @@ html[data-glass='solid'] body.theme-light {
 }
 .glass-check:checked::after { transform: scale(1); }
 .glass-check:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* A dialog open at page load shows no ring until a key is pressed
+   (actions/dialog.js). After the rings above, so it wins at their weight. */
+[data-quiet-focus] :focus-visible { outline: none; }
 
 /* Segmented control (Theme, Icon style): one glass track, the chosen
    option raised on a lighter pill. */
@@ -532,7 +579,7 @@ html[data-glass='solid'] body.theme-light {
 	display: inline-flex;
 	gap: 2px;
 	padding: 3px;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	background: var(--input-bg);
 	border: 1px solid var(--glass-border);
 }
@@ -541,9 +588,9 @@ html[data-glass='solid'] body.theme-light {
 	background: transparent;
 	cursor: pointer;
 	padding: 0.35rem 0.9rem;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	font-family: inherit;
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	color: var(--text-dim);
 	transition: background 0.15s, color 0.15s;
 }
@@ -617,29 +664,57 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 .icon-grayed { filter: var(--icon-filter-grayed); }
 .icon-black { filter: brightness(0); }
 
-/* Wallpaper text shadow — improves readability over bright wallpaper areas */
-.wallpaper-active { text-shadow: 0 1px 4px rgba(0,0,0,0.4); }
-/* Over a photo the dim footer text and the Edit pill's faint outline vanish;
-   lift them to white and give the pill a small glass backing. */
+/* The resting search bar and the app icons share one shadow, so they
+   read as one row of controls: soft and deep over the photo (Dynamic),
+   tighter on the Dark page, faint on Light. */
+:root {
+	--shadow-control: 0 4px 14px -4px rgba(0,0,0,0.30), 0 1px 3px -1px rgba(0,0,0,0.10);
+}
+body:not(.theme-dark):not(.theme-light) {
+	--shadow-control: 0 10px 30px -8px rgba(0,0,0,0.45);
+}
+body.theme-light {
+	--shadow-control: 0 2px 8px -2px rgba(0,0,0,0.10), 0 1px 2px -1px rgba(0,0,0,0.05);
+}
+
+/* Text over a photo: a soft zero-offset glow, not a drop shadow, so it
+   holds over bright and busy areas; the scrim under it evens out the
+   photo. Wallpaper text is solid, never white at reduced opacity. */
+:root {
+	--wallpaper-scrim: linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.35) 30%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.35) 72%, rgba(0,0,0,0.55) 100%);
+	--text-shadow-photo: 0 0 12px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.35);
+}
+.wallpaper-active { text-shadow: var(--text-shadow-photo); }
+/* Grayed icons keep the photo's text colours: grey text on a photo
+   can't be read. */
+.wallpaper-active.grayed-widgets {
+	--text: #fafafa;
+	--text-muted: #e4e4e7;
+	--text-dim: #bcbcc4;
+	--color-content: #fafafa;
+	--color-content-muted: #e4e4e7;
+	--color-content-dim: #bcbcc4;
+}
+/* Over a photo the dim footer text and the edit pills' faint outlines
+   vanish; lift them to the muted tier and give the pills a small glass
+   backing. */
 .wallpaper-active .dashboard-footer,
-.wallpaper-active .dashboard-footer button { color: rgba(255,255,255,0.75); }
-.wallpaper-active .dashboard-footer button:hover { color: #fff; }
-.wallpaper-active .surface-footer .edit-chip,
-.wallpaper-active .surface-actions .tray-reset,
-.wallpaper-active .surface-actions .tray-done {
+.wallpaper-active .dashboard-footer button,
+.wallpaper-active .dashboard-footer a { color: var(--text-muted); }
+.wallpaper-active .dashboard-footer a.footer-credit { color: var(--text-dim); }
+.wallpaper-active .dashboard-footer a.footer-credit:hover { color: var(--text); }
+.wallpaper-active .dashboard-footer button:hover,
+.wallpaper-active .dashboard-footer a:hover { color: #fff; }
+.wallpaper-active .surface-actions .tray-reset {
 	/* A dark tint whatever the theme, for the white text; the blur follows
-	   the glass level. */
+	   the glass level. Done stays solid. */
 	background: rgba(0,0,0,0.22);
 	backdrop-filter: var(--glass-blur);
 	border-color: rgba(255,255,255,0.22);
-	color: rgba(255,255,255,0.85);
-	opacity: 1;
+	color: var(--text-muted);
 }
-.wallpaper-active .surface-footer .edit-chip:hover,
-.wallpaper-active .surface-footer .edit-chip:focus-visible,
-.wallpaper-active .surface-actions button:hover,
-.wallpaper-active .surface-actions button:focus-visible { background: rgba(0,0,0,0.35); color: #fff; }
-.wallpaper-active div.edit-hint { color: rgba(255,255,255,0.8); opacity: 1; }
+.wallpaper-active .surface-actions .tray-reset:hover { background: rgba(0,0,0,0.35); color: var(--text); }
+.wallpaper-active div.edit-hint { color: var(--text-muted); opacity: 1; }
 .wallpaper-active .category-card,
 .wallpaper-active .app-icon-wrap,
 .wallpaper-active .hero-search-form,
@@ -662,6 +737,13 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 /* Brand icon filters — theme-independent, always literal white/black */
 .brand-icon-white { filter: brightness(0) invert(1); }
 .brand-icon-black { filter: brightness(0); }
+
+/* A Lucide glyph has no colour of its own. Off a tile it takes the
+   surface's text tint: the theme's, or the search bar's inside the bar.
+   On an app tile it follows the tile. */
+.lucide-glyph { filter: var(--icon-filter-white); }
+.hero-search-form .lucide-glyph { filter: var(--hero-search-glyph-filter); }
+:is(.app-icon-wrap, .app-tile-icon, .picker-icon) .lucide-glyph { filter: var(--tile-glyph-filter); }
 
 /* Grayscale fallback — when mono icon fails and falls back to colored */
 .icon-grayscale-fallback { filter: grayscale(1) brightness(1.6) contrast(1.1) !important; }
@@ -708,7 +790,7 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 .grid-stack-placeholder > .placeholder-content {
 	background: var(--card-bg) !important;
 	border: 1px dashed var(--card-border) !important;
-	border-radius: 1rem;
+	border-radius: var(--radius-lg);
 }
 
 .grid-stack-item-content {
@@ -728,11 +810,11 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
 	color: var(--text-dim);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	border: 1px dashed var(--border-card, rgba(255, 255, 255, 0.1));
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	margin: 0 0.5rem;
 	pointer-events: none;
 }
@@ -750,7 +832,6 @@ body.search-active .recent-chips,
 body.search-active .dashboard-header,
 body.search-active .user-menu,
 body.search-active .surface-header,
-body.search-active .surface-footer,
 body.search-active .edit-hint,
 body.search-active .hero-eyebrow {
 	opacity: 0.25;
@@ -766,9 +847,20 @@ body.search-active .hero-eyebrow {
 body.search-active .grid-stack,
 body.search-active .flat-apps,
 body.search-active .surface-header,
-body.search-active .surface-footer,
 body.search-active .edit-hint {
 	opacity: 0;
+}
+/* Like Spotlight, the wallpaper itself blurs and dims while search is
+   open; scaled a little so the blur's soft edge stays off screen. */
+.dashboard-wallpaper {
+	transition: filter 300ms var(--ease-standard), transform 300ms var(--ease-standard);
+}
+body.search-active .dashboard-wallpaper {
+	filter: blur(24px) brightness(0.6);
+	transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+	.dashboard-wallpaper { transition: none; }
 }
 /* Footer is small fine-print text — even at 0.25 opacity it remains
    readable, which fights the modal-palette feel. Hide it fully while
@@ -786,31 +878,18 @@ body.search-active .install-prompt {
 	transition: opacity 180ms ease-out, filter 180ms ease-out;
 }
 
-/* Wallpaper joins the search-active dim. Crisp at rest (so the page reads
-   wallpaper-forward, ms.png style); dimmed + softly blurred when search
-   focuses so the entire backdrop recedes and the bar is the only lit
-   element. Heavier than the dashboard dim because the wallpaper's a
-   larger visual surface. */
-.dashboard-wallpaper {
-	transition: opacity 220ms ease-out, filter 220ms ease-out;
-}
-body.search-active .dashboard-wallpaper {
-	opacity: 0.5;
-	filter: blur(8px);
-}
 
-/* Dashboard header: in normal flow at the top of the page, under the
-   status bar on phones (the page's top padding clears the safe area). */
+/* Position (Appearance): the clock, search and apps between the corner
+   row and the footer. Top leaves the space under them, Bottom moves it
+   above them, Center splits it. */
+.position-center .hero-top-space,
+.position-bottom .hero-top-space { flex-grow: 1; }
+.position-bottom .page-end-space { flex-grow: 0; }
+
+/* Dashboard header: the corner row and the clock, in normal flow, under
+   the status bar on phones (the page's top padding clears the safe area). */
 .dashboard-header {
 	min-height: 36px;
-}
-/* Above the search bar, so the weather menu drops down over it */
-.dashboard-header-wrap {
-	position: relative;
-	z-index: 30;
-}
-@media (max-width: 767px) {
-	.dashboard-header { padding-right: 0; }
 }
 body.search-active .hero-area {
 	position: relative;
@@ -834,9 +913,10 @@ body.search-active .launcher-host { z-index: 40; }
 	margin-bottom: 2rem;
 }
 @media (min-width: 768px) {
-	/* Hugs a status-bar header at the top; the extra top margin pushes
-	   the search palette into the eye-level "focal band" of the page. */
-	.hero-area { max-width: 820px; margin-top: 6rem; margin-bottom: 3.5rem; }
+	/* Under the hero clock, with the apps close below, so the three read
+	   as one centred group. */
+	/* Room to breathe that grows with the screen's height. */
+	.hero-area { max-width: 820px; margin-top: clamp(2rem, 7dvh, 4.5rem); margin-bottom: clamp(1rem, 4dvh, 3rem); }
 }
 
 /* "All apps · N" header sitting above the app grid. Left label + right
@@ -852,10 +932,8 @@ body.search-active .launcher-host { z-index: 40; }
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 }
 .all-apps-label {
-	font-size: 0.65rem;
-	font-weight: 700;
-	letter-spacing: 0.22em;
-	text-transform: uppercase;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--text-dim, rgba(255, 255, 255, 0.4));
 }
 .all-apps-actions {
@@ -873,8 +951,7 @@ body.search-active .launcher-host { z-index: 40; }
 	cursor: pointer;
 	padding: 0.1rem 0.15rem;
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-	font-size: 0.7rem;
-	letter-spacing: 0.08em;
+	font-size: var(--text-xs);
 	transition: color 150ms;
 }
 .edit-layout-btn:hover { color: var(--text, #fff); }
@@ -882,7 +959,7 @@ body.search-active .launcher-host { z-index: 40; }
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
 }
 .view-toggle-btn {
 	background: transparent;
@@ -892,7 +969,6 @@ body.search-active .launcher-host { z-index: 40; }
 	padding: 0.1rem 0.15rem;
 	font-family: inherit;
 	font-size: inherit;
-	letter-spacing: 0.08em;
 	transition: color 150ms;
 }
 .view-toggle-btn:hover { color: var(--text-muted, rgba(255, 255, 255, 0.7)); }
@@ -916,7 +992,7 @@ body.search-active .launcher-host { z-index: 40; }
 	color: inherit;
 }
 .flat-app-name {
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	text-align: center;
 	line-height: 1.1;
@@ -941,20 +1017,20 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 0.75rem;
 	padding: 0.5rem 0.75rem;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	text-decoration: none;
 	color: inherit;
 	transition: background 150ms;
 }
 .flat-app-row:hover { background: var(--surface-card-hover, rgba(255, 255, 255, 0.05)); }
 .flat-app-row-name {
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 	color: var(--text-muted, rgba(255, 255, 255, 0.8));
 	flex: 0 0 auto;
 }
 .flat-app-row:hover .flat-app-row-name { color: var(--text, #fff); }
 .flat-app-row-desc {
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
 	color: var(--text-dim, rgba(255, 255, 255, 0.4));
 	margin-left: auto;
 	overflow: hidden;
@@ -964,7 +1040,7 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .flat-app-row-arrow {
 	color: var(--text-dim, rgba(255, 255, 255, 0.3));
-	font-size: 0.65rem;
+	font-size: var(--text-xs);
 	margin-left: 0.5rem;
 }
 .flat-app-row-desc ~ .flat-app-row-arrow { margin-left: 0.5rem; }
@@ -978,14 +1054,14 @@ body.search-active .launcher-host { z-index: 40; }
    opposite of a "Jump to anything" chrome label. */
 .hero-eyebrow {
 	text-align: left;
-	font-size: 0.78rem;
+	font-size: var(--text-sm);
 	font-weight: 500;
 	color: var(--text-muted, rgba(255, 255, 255, 0.75));
 	margin-bottom: 0.5rem;
 	padding: 0 0.25rem;
 }
 @media (min-width: 768px) {
-	.hero-eyebrow { font-size: 0.88rem; margin-bottom: 0.6rem; }
+	.hero-eyebrow { font-size: var(--text-sm); margin-bottom: 0.6rem; }
 }
 
 /* Hero search form — solid opaque pill, wallpaper-forward.
@@ -996,11 +1072,9 @@ body.search-active .launcher-host { z-index: 40; }
 .hero-search-form {
 	background: var(--hero-search-bg);
 	border: 1px solid var(--hero-search-border);
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	color: var(--hero-search-text);
-	box-shadow:
-		0 4px 14px -4px rgba(0, 0, 0, 0.30),
-		0 1px 3px -1px rgba(0, 0, 0, 0.10);
+	box-shadow: var(--shadow-control);
 	backdrop-filter: var(--glass-blur);
 	transition:
 		box-shadow 220ms var(--ease-standard),
@@ -1018,9 +1092,7 @@ body.search-active .launcher-host { z-index: 40; }
 		0 1px 2px -1px rgba(0, 0, 0, 0.05);
 }
 .theme-light .hero-search-form {
-	box-shadow:
-		0 2px 8px -2px rgba(0, 0, 0, 0.10),
-		0 1px 2px -1px rgba(0, 0, 0, 0.05);
+	box-shadow: var(--shadow-control);
 }
 
 /* Suggestions / results dropdown — mirrors the input pill so the two
@@ -1073,8 +1145,8 @@ body.search-active .launcher-host { z-index: 40; }
 	border-top-right-radius: 0 !important;
 	/* Match the form's radius so the wrapper's rounded shadow aligns with
 	   the actual bottom corners of the panel. */
-	border-bottom-left-radius: var(--radius-lg, 14px) !important;
-	border-bottom-right-radius: var(--radius-lg, 14px) !important;
+	border-bottom-left-radius: var(--radius-lg) !important;
+	border-bottom-right-radius: var(--radius-lg) !important;
 	border-top: 1px solid var(--hero-search-border) !important;
 	box-shadow: none !important;
 }
@@ -1082,7 +1154,7 @@ body.search-active .launcher-host { z-index: 40; }
    instead of the form so it wraps both regions. No colored focus ring —
    the joined-surface lift + the page dim already signal the active state. */
 .hero-search.is-open {
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	box-shadow:
 		0 12px 28px -10px rgba(0, 0, 0, 0.45),
 		0 4px 12px -4px rgba(0, 0, 0, 0.18);
@@ -1175,10 +1247,10 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	padding: 0.3rem 0.75rem;
 	border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
-	border-radius: 9999px;
+	border-radius: var(--radius-pill);
 	background: var(--card-bg, rgba(255, 255, 255, 0.03));
 	color: var(--text-muted, rgba(255, 255, 255, 0.7));
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	text-decoration: none;
 	transition: color 150ms, background 150ms, border-color 150ms;
@@ -1290,17 +1362,16 @@ body.search-active .launcher-host { z-index: 40; }
 .drop-overlay-icon {
 	width: 2rem;
 	height: 2rem;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
 .drop-overlay-text {
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	color: var(--text-muted);
-	letter-spacing: 0.03em;
 }
 
 /* Stronger highlight while an HTML5 drag is hovering. */
@@ -1441,7 +1512,7 @@ body.search-active .launcher-host { z-index: 40; }
 	max-height: var(--results-max-h, 60vh);
 	background: var(--hero-search-bg);
 	border: 1px solid var(--hero-search-border);
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	color: var(--hero-search-text);
 	box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.45);
 	overflow: hidden;
@@ -1467,12 +1538,13 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 8px;
 	padding: 10px 10px 4px;
-	font-size: 0.65rem;
-	font-weight: 600;
-	letter-spacing: 0.16em;
-	text-transform: uppercase;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
+/* Rows without a heading follow on from each other; a gap sets them
+   apart from a headed group above, such as Top hit. */
+.launcher-section:not(.is-bare) + .launcher-section.is-bare { margin-top: 8px; }
 .launcher-spinner {
 	width: 10px;
 	height: 10px;
@@ -1483,10 +1555,33 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .launcher-error, .launcher-empty {
 	padding: 6px 10px 10px;
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 }
-.launcher-error, .launcher-subtitle.is-error { color: #f87171; }
+.launcher-error, .launcher-subtitle.is-error, .launcher-failed-text::before { color: var(--warn-text); }
+/* A rejected key: the error, then Configure on the right. */
+.launcher-error:has(.launcher-detail-btn) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* An app that couldn't search, at the bottom: its grey icon, a red dot and
+   the reason, then Configure. */
+.launcher-failed {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 4px 8px;
+	font-size: var(--text-xs);
+	color: var(--hero-search-text-dim);
+}
+.launcher-failed-text { flex: 1; min-width: 0; }
+.launcher-failed-text::before {
+	content: '';
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: currentColor;
+	vertical-align: middle;
+}
 .launcher-item { cursor: pointer; outline: none; }
 /* Rows ease in as they arrive, the first six a beat apart; the list slides back in from
    the left when a title's details close (SearchResults' `enter`). */
@@ -1509,7 +1604,7 @@ body.search-active .launcher-host { z-index: 40; }
 	gap: 12px;
 	min-height: 40px;
 	padding: 6px 10px;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 }
 .launcher-item.is-row.is-selected { background: var(--launcher-sel); }
 .launcher-icon { display: flex; flex-shrink: 0; }
@@ -1517,7 +1612,7 @@ body.search-active .launcher-host { z-index: 40; }
 	position: relative;
 	width: 28px;
 	height: 28px;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1547,41 +1642,50 @@ body.search-active .launcher-host { z-index: 40; }
 	flex: 1 1 auto;
 }
 .launcher-title {
-	font-size: 0.82rem;
+	font-size: var(--text-sm);
+	font-weight: 500;
 	color: var(--hero-search-text-strong);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	flex-shrink: 1;
-	min-width: 3rem;
+	/* The title keeps its width, cut only when it is longer than the row;
+	   the description takes what is left. */
+	flex: 0 1 auto;
+	min-width: 0;
 }
 .launcher-subtitle {
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	flex-shrink: 2;
+	flex: 1 1 0;
 	min-width: 0;
 }
-.launcher-tags { display: flex; gap: 4px; flex-shrink: 0; }
+/* Tags give way to a long title: they take at most a third of the row. A
+   tag that doesn't fit wraps onto a hidden second line, so it drops off
+   whole instead of being cut; one alone too long for the room ends in an ellipsis. */
+.launcher-tags { display: flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 35%; max-height: calc(1.5em + 4px); overflow: hidden; font-size: var(--text-xs); line-height: 1.5; }
 .launcher-tag {
-	font-size: 0.65rem;
+	font-size: var(--text-xs);
+	font-weight: 400;
 	padding: 1px 6px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--hero-search-chip-border);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 }
+.launcher-tags > .launcher-tag { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .launcher-accessory {
 	flex-shrink: 0;
-	font-size: 0.68rem;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
 @media (max-width: 767px) {
 	.launcher-tags, .launcher-accessory { display: none; }
 	.launcher-text { flex-direction: column; gap: 1px; align-items: flex-start; }
-	.launcher-title, .launcher-subtitle { max-width: 100%; }
+	.launcher-title, .launcher-subtitle { flex: none; max-width: 100%; }
 }
 
 /* Music: compact cards, small cover left, title over details. */
@@ -1598,12 +1702,13 @@ body.search-active .launcher-host { z-index: 40; }
 	gap: 10px;
 	min-width: 0;
 	padding: 6px 8px;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 }
 .launcher-item.is-track.is-selected { background: var(--launcher-sel); }
-.launcher-track-art.launcher-icon-box { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; }
+.launcher-track-art.launcher-icon-box { width: 40px; height: 40px; border-radius: var(--radius-sm); flex-shrink: 0; }
 .launcher-track-art svg { width: 18px; height: 18px; }
 .launcher-item.is-track .launcher-text { flex-direction: column; align-items: stretch; gap: 2px; }
+.launcher-item.is-track :is(.launcher-title, .launcher-subtitle) { flex: none; }
 /* A playable song: the play mark covers the cover, on hover or selection only. */
 .launcher-track-art .launcher-art-action {
 	inset: 0;
@@ -1627,7 +1732,7 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 12px;
 	padding: 16px 14px;
-	border-radius: 12px;
+	border-radius: var(--radius-md);
 	background: var(--hero-search-chip-bg);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
 }
@@ -1638,7 +1743,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-answer-copy {
 	padding: 6px 22px;
 	border: none;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	font: inherit;
 	cursor: pointer;
@@ -1658,20 +1763,21 @@ body.search-active .launcher-host { z-index: 40; }
 	max-width: 100%;
 	/* One line height for both sides, so the labels underneath line up. */
 	line-height: 2rem;
-	font-size: 1.05rem;
+	font-size: var(--text-base);
 	color: var(--hero-search-text);
 	overflow-wrap: anywhere;
 	font-variant-numeric: tabular-nums;
 }
 .launcher-answer-value.is-result {
-	font-size: 1.4rem;
+	font-size: var(--text-2xl);
 	font-weight: 600;
 	color: var(--hero-search-text-strong);
 }
 .launcher-answer-label {
-	font-size: 0.62rem;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	/* Kept at one line when empty (a sum), so "Copied" doesn't shift the card. */
+	min-height: 1rem;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
 .launcher-answer-arrow { width: 18px; height: 18px; color: var(--hero-search-text-dim); }
@@ -1685,8 +1791,8 @@ body.search-active .launcher-host { z-index: 40; }
 }
 @media (max-width: 767px) {
 	.launcher-item.is-answer { padding: 12px 10px; gap: 8px; }
-	.launcher-answer-value { font-size: 0.9rem; }
-	.launcher-answer-value.is-result { font-size: 1.15rem; }
+	.launcher-answer-value { font-size: var(--text-sm); }
+	.launcher-answer-value.is-result { font-size: var(--text-xl); }
 }
 
 /* Photo grid and poster rows */
@@ -1703,12 +1809,21 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-posters { gap: 14px; padding-bottom: 12px; }
 .launcher-item.is-video { flex: 0 0 auto; width: 208px; }
 .launcher-videos { gap: 14px; padding-bottom: 12px; }
+/* Scoped to one app: everything it sent, wrapped into rows. */
+.launcher-grid.is-wrapped, .launcher-posters.is-wrapped, .launcher-videos.is-wrapped {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	overflow-x: visible;
+}
+.launcher-posters.is-wrapped { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+.launcher-videos.is-wrapped { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.is-wrapped > .launcher-item { width: auto; }
 .is-video .launcher-thumb-wrap { aspect-ratio: 16 / 9; }
 .launcher-duration {
 	position: absolute; right: 6px; bottom: 6px;
-	padding: 1px 5px; border-radius: 5px;
+	padding: 1px 5px; border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.82); color: #fafafa;
-	font-size: 0.64rem; font-weight: 600; font-variant-numeric: tabular-nums;
+	font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums;
 }
 .launcher-skeleton-block {
 	background: linear-gradient(100deg, var(--hero-search-chip-bg) 20%, var(--hero-search-chip-border) 50%, var(--hero-search-chip-bg) 80%);
@@ -1717,9 +1832,11 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .is-skeleton .launcher-skeleton-line { display: block; }
 .is-skeleton { cursor: default; }
+/* A list app's grey rows: the bars sit level with the icon, as a title and subtitle would. */
+.launcher-item.is-row.is-skeleton .launcher-skeleton-line { flex: none; margin: 0; }
 .launcher-thumb-wrap {
 	position: relative;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 	overflow: hidden;
 	background: var(--hero-search-chip-bg);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
@@ -1787,10 +1904,10 @@ body.search-active .launcher-host { z-index: 40; }
 	top: 6px;
 	max-width: calc(100% - 10px);
 	padding: 1px 6px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.78);
 	color: #fafafa;
-	font-size: 0.6rem;
+	font-size: var(--text-xs);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1806,7 +1923,7 @@ body.search-active .launcher-host { z-index: 40; }
 	width: 20px;
 	height: 20px;
 	padding: 3px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.72);
 	pointer-events: none;
 	z-index: 1;
@@ -1842,8 +1959,9 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-item:hover .launcher-art-action,
 .launcher-item.is-selected .launcher-art-action { opacity: 1; }
 .launcher-art-action:hover { background: var(--accent, #f5b942); color: #09090b; transform: scale(1.08); }
-/* A title's play mark is a primary action: the accent, always on. */
-.launcher-posters .launcher-art-action { background: var(--accent, #f5b942); color: #09090b; opacity: 1; }
+/* A title's play mark is the accent, on hover or selection only: a shelf
+   of accent discs would be eight primaries at once. */
+.launcher-posters .launcher-art-action { background: var(--accent, #f5b942); color: #09090b; opacity: 0; }
 .launcher-request {
 	position: absolute;
 	left: 50%;
@@ -1856,11 +1974,11 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 5px;
 	border: none;
-	border-radius: var(--radius-sm, 6px);
+	border-radius: var(--radius-sm);
 	background: var(--accent, #f5b942);
 	color: #09090b;
-	font-size: 0.68rem;
-	font-weight: 600;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
@@ -1884,19 +2002,20 @@ body.search-active .launcher-host { z-index: 40; }
 	.launcher-request { opacity: 1; }
 }
 /* Placeholder lines while a title's details load. */
-.launcher-skeleton-line {
+.launcher-skeleton-line,
+.launcher-detail-art.is-pending {
 	background: linear-gradient(100deg, var(--hero-search-chip-bg) 20%, var(--hero-search-chip-border) 50%, var(--hero-search-chip-bg) 80%);
 	background-size: 200% 100%;
 	animation: thumb-shimmer 1.2s linear infinite;
 }
-.launcher-skeleton-line { height: 9px; margin-top: 9px; border-radius: 4px; width: 85%; }
+.launcher-skeleton-line { height: 9px; margin-top: 9px; border-radius: var(--radius-sm); width: 85%; }
 .launcher-skeleton-line.is-short { width: 50%; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
-	.launcher-skeleton-line { animation: none; }
+	.launcher-skeleton-line, .launcher-detail-art.is-pending { animation: none; }
 }
 .launcher-poster-title {
 	margin-top: 8px;
-	font-size: 0.74rem;
+	font-size: var(--text-xs);
 	line-height: 1.3;
 	color: var(--hero-search-text-strong);
 	display: -webkit-box;
@@ -1904,17 +2023,37 @@ body.search-active .launcher-host { z-index: 40; }
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 }
+/* A poster with no art: its title at the tile's foot, under the kind's glyph. */
+.launcher-poster-blank {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	font-size: var(--text-xs);
+	font-weight: 500;
+	line-height: 1.3;
+	color: var(--hero-search-text);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
 .launcher-poster-sub {
 	margin-top: 3px;
-	font-size: 0.66rem;
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-/* Detail view: one title, Spotlight-style, in place of the result list. */
+/* Detail view: one title, Spotlight-style, in place of the result list.
+   The palette has its own text colours (it stays bright under the grey icon
+   style), so the content tokens take them here. */
 .launcher-detail {
+	--color-content: var(--hero-search-text);
+	--color-content-muted: var(--hero-search-text-strong);
+	--color-content-dim: var(--hero-search-text-dim);
 	padding: 8px 8px 24px;
 	animation: launcher-from-right 200ms var(--ease-standard) both;
 }
@@ -1922,120 +2061,329 @@ body.search-active .launcher-host { z-index: 40; }
 	from { opacity: 0; transform: translateX(16px); }
 	to { opacity: 1; transform: none; }
 }
-.launcher-detail-hero {
-	position: relative;
-	height: 156px;
-	border-radius: var(--radius-md, 10px) var(--radius-md, 10px) 0 0;
-	overflow: hidden;
-}
-.launcher-detail-backdrop {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	transition: opacity 0.2s ease;
-	/* Fade into the panel so the poster and title sit on it. */
-	mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
-}
-.launcher-detail-backdrop.is-loading { opacity: 0; }
-/* No backdrop: just room for the back button, and no overlap below. */
-.launcher-detail-hero.is-empty { height: 44px; }
-.launcher-detail-hero.is-empty + .launcher-detail-body { margin-top: 0; }
-.launcher-detail-hero.is-empty + .launcher-detail-body .launcher-detail-info { padding-top: 0; }
-.launcher-detail-back {
-	position: absolute;
-	top: 8px;
-	left: 8px;
-	z-index: 1;
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	padding: 3px 9px 3px 5px;
+/* The breadcrumb line: back, and the app and section. Part of the view, not a strip: no divider under it. */
+.launcher-detail-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 30px; margin: 4px 12px 14px; }
+.launcher-detail-back,
+.launcher-detail-close {
+	display: inline-grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	margin-left: -4px;
+	padding: 0;
 	border: none;
-	border-radius: var(--radius-sm, 6px);
-	background: rgba(9, 9, 11, 0.6);
-	color: #fafafa;
-	font-size: 0.7rem;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--color-content-dim);
 	cursor: pointer;
 }
-.launcher-detail-back svg { width: 14px; height: 14px; }
-.launcher-detail-back:hover { background: rgba(9, 9, 11, 0.8); }
-.launcher-detail-body {
-	position: relative;
-	display: flex;
-	gap: 20px;
-	margin: -60px 20px 0;
+.launcher-detail-back svg, .launcher-detail-close svg { width: 15px; height: 15px; }
+.launcher-detail-back:hover, .launcher-detail-close:hover { background: var(--launcher-sel); color: var(--color-content-muted); }
+.launcher-detail-close { display: none; margin: 0 -4px 0 0; }
+.launcher-detail-crumb { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; font-size: var(--text-sm); font-weight: 500; color: var(--color-content-dim); }
+/* The app's flat mark in one tone, on a rounded square. */
+.launcher-detail-crumb-icon { flex: 0 0 auto; display: inline-flex; width: 20px; height: 20px; padding: 4px; border-radius: var(--radius-sm); background: var(--color-surface-card-strong); }
+.launcher-detail-crumb-icon img { width: 100%; height: 100%; object-fit: contain; filter: var(--icon-filter-white); opacity: 0.7; }
+.launcher-detail-crumb > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Every detail view: the breadcrumb line, the head across the view (title,
+   facts, chips), then the body. Its shape says what was opened (`view` in
+   resultTypes.js): a task's text with a pane of rows and actions on the
+   right, a cover's art beside the head and the same pane, a viewer's picture large with a slim
+   pane, one reading column, or an event's day tile beside the head. A view
+   with one row or none has no pane: the rows follow the chips and the
+   actions sit at the head's right, or under a poster's chips. The view doesn't scroll as a whole: the
+   breadcrumb, head and pane stay put, and only the body's left side scrolls. */
+.launcher-detail { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 12px; mask-image: none; }
+/* A film or show: its backdrop across the top, fading into the panel, the
+   breadcrumb on it and the poster over its foot, the title beside the poster. */
+.launcher-detail.has-backdrop { position: relative; }
+.launcher-detail.has-backdrop > :not(.launcher-detail-backdrop) { position: relative; }
+.launcher-detail-backdrop { position: absolute; inset: 0 0 auto; width: 100%; height: 210px; object-fit: cover; filter: brightness(0.6) saturate(0.9); mask-image: linear-gradient(to bottom, #000 35%, transparent); pointer-events: none; transition: opacity 0.2s ease; }
+.launcher-detail-backdrop.is-loading { opacity: 0; }
+/* Read on the brightest backdrop: a lighter grey with a soft glow, and the back button on a dark disc. */
+.launcher-detail.has-backdrop :is(.launcher-detail-crumb, .launcher-detail-back) { color: var(--color-content-muted); text-shadow: 0 0 12px rgba(0, 0, 0, 0.6), 0 0 2px rgba(0, 0, 0, 0.5); }
+.launcher-detail.has-backdrop .launcher-detail-back { border-radius: 50%; background: rgba(0, 0, 0, 0.35); }
+.launcher-detail.has-backdrop .launcher-detail-head { margin-top: 72px; align-items: flex-end; }
+.launcher-detail-split {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(260px, 3fr);
+	column-gap: 24px;
+	margin: 0 20px;
 }
-.launcher-detail-poster {
-	flex: 0 0 auto;
-	width: 108px;
-	aspect-ratio: 2 / 3;
-	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+.launcher-detail-main {
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-bottom: 20px;
+	mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
-/* An event has no poster, only its icon. */
-.launcher-detail-poster.is-icon { width: 72px; aspect-ratio: 1; align-self: flex-start; }
-.launcher-detail-info {
-	min-width: 0;
+.launcher-detail-head { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 24px; margin: 0 20px 18px; }
+.launcher-detail-lead { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.launcher-detail-split.is-solo { grid-template-columns: minmax(0, 1fr); }
+.launcher-detail-prose { min-width: 0; padding-top: 18px; }
+/* With no art above it, the text starts level with the pane's top. */
+.launcher-detail-main > .launcher-detail-prose:first-child { padding-top: 0; }
+.launcher-detail-prose > :first-child { margin-top: 0; }
+.launcher-detail-prose > :empty { display: none; }
+.launcher-detail-prose :is(.launcher-detail-md, .launcher-detail-text, .launcher-detail-fields) { margin: 0 0 12px; }
+/* The pane's own padding ends the text: a last block's margin would only
+   overflow a view that fits, and show a scrollbar with nothing to scroll. */
+.launcher-detail-prose > :last-child { margin-bottom: 0; }
+/* The pane is a hairline box with no glass, lift or shadow: its rows, then
+   the actions under them. Its top sits level with the text's first line. */
+.launcher-detail-side {
+	align-self: start;
+	max-height: 100%;
+	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
-	justify-content: flex-end;
-	gap: 8px;
-	padding-top: 60px;
+	gap: 18px;
+	padding: 16px;
+	border: 1px solid var(--hero-search-chip-border);
+	border-radius: var(--radius-lg);
+	min-width: 0;
 }
+.launcher-detail-side .launcher-detail-fields { margin: 0; row-gap: 12px; }
+.launcher-detail-side .launcher-detail-buttons { margin-top: 4px; }
+.launcher-detail-side .launcher-detail-buttons:empty { display: none; }
+/* Without a pane the actions sit at the head's right, level with the
+   title's first line, or under a poster's or a recipe's chips beside it;
+   with one, at the pane's foot. */
+.launcher-detail-head .launcher-detail-buttons { flex: none; gap: 8px; margin: 0; }
+/* A button is about 8px taller than a title line: half of that above the
+   head's top keeps the two on one centre line. */
+.launcher-detail-head > .launcher-detail-buttons { align-self: flex-start; margin-top: -4px; }
+/* An event with no call link has no button: no row for it on a phone
+   (the block holds whitespace, so :empty never matches). */
+.launcher-detail-head > .launcher-detail-buttons:not(:has(> *)) { display: none; }
+/* One size and shape for every button there, each with its icon, in a quiet
+   chip. The first is filled when it acts here: Request when there is one,
+   else Play. Open in the app stays quiet, as Enter already does it. */
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn { gap: 6px; margin: 0; padding: 7px 14px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); color: var(--color-content-muted); font-size: var(--text-sm); font-weight: 500; text-align: left; }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn:not(.is-primary):not(:disabled):hover { filter: none; background: color-mix(in srgb, var(--hero-search-text) 6%, var(--hero-search-chip-bg)); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn:not(.is-primary):not(.is-play):not(:disabled):hover { color: var(--color-content); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play { color: var(--accent-text); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-toggle.is-on { box-shadow: none; }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-primary,
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play:first-child { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play:first-child:hover { background: var(--accent); filter: brightness(1.08); }
+/* A cover's art, or an event's day tile, beside the title, its facts, chips and rows. */
+.launcher-detail-head.is-beside { flex-wrap: nowrap; gap: 24px; }
+.launcher-detail-head.is-beside .launcher-detail-lead { flex: 1 1 auto; }
+/* Without a pane, the rows sit under the chips: a quiet label and value grid. */
+.launcher-detail-lead .launcher-detail-fields { margin: 4px 0 0; gap: 6px 18px; }
+/* A cover's photo (a model's) at cover size, whole. */
+.launcher-detail-head .launcher-detail-art.is-photo { --stage: 220px; width: clamp(200px, 32%, 300px); }
+/* With its rows in the pane, a cover's head holds only the title, facts
+   and chips: the art shrinks to about their height, leaving no gap under them. */
+.launcher-detail-head.has-pane .launcher-detail-art { width: 96px; }
+/* An event: the day tile, then when and where under the title, a step up. */
+.launcher-detail-day { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 84px; padding: 10px 0; font-size: var(--text-sm); color: var(--color-content-dim); }
+.launcher-detail-day span:first-child { color: var(--accent-text); font-weight: 600; font-size: var(--text-xs); }
+.launcher-detail-day b { font-size: var(--text-2xl); line-height: 1.1; font-weight: 600; color: var(--color-content); }
+.launcher-detail.is-event .launcher-detail-lead .launcher-detail-fields { gap: 10px 18px; }
+.launcher-detail.is-event .launcher-detail-lead .launcher-field-value { color: var(--color-content); }
+/* A column: one column at a readable measure. */
+.launcher-detail.is-column .launcher-detail-main,
+:is(.launcher-detail.is-column, .launcher-detail.is-reader) .launcher-detail-lead { max-width: 72ch; }
+/* An article's measure sits on the text, not the pane, so the pane's bar stays at the panel's edge. */
+.launcher-detail.is-reader .launcher-detail-main > * { max-width: 72ch; }
+/* A viewer, as macOS Photos and Preview show one: the picture or file
+   centred in its column, and the title, facts and chips on top of the slim
+   info pane beside it. The panel is as tall as the picture or the pane,
+   whichever is taller, so a wide photo leaves no empty band above and below. */
+.launcher-detail.is-viewer .launcher-detail-split { grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); }
+.launcher-detail.is-viewer .launcher-detail-main { align-self: center; }
+/* A tablet held upright: the pane goes under the picture, which keeps the full width. */
+@media (min-width: 641px) and (max-width: 900px) {
+	.launcher-detail.is-viewer .launcher-detail-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; row-gap: 18px; }
+}
+/* The picture is at most the panel's height less the crumb and the footer. */
+.launcher-detail.is-viewer .launcher-detail-art.is-photo { --stage: calc(var(--results-max-h, 60vh) - 140px); justify-content: center; align-items: center; }
+.launcher-detail-side .launcher-detail-lead { flex: none; gap: 8px; }
+.launcher-detail-stats { align-self: flex-start; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, max-content); gap: 12px 32px; margin: 4px 0 0; padding: 10px 16px; }
+.launcher-detail-stats dt { font-size: var(--text-xs); font-weight: 400; color: var(--color-content-dim); }
+.launcher-detail-stats dd { margin: 2px 0 0; font-size: var(--text-sm); font-weight: 500; color: var(--color-content); white-space: nowrap; }
+/* The art, under the title: a poster or a page at its own size, a dish, a
+   photo or a document's stage across the column. */
+.launcher-detail-art { flex: 0 0 auto; align-self: flex-start; width: 128px; aspect-ratio: 2 / 3; box-shadow: var(--shadow-lift); }
+/* A card's, bookmark's, note's or model's own picture: square and filled,
+   on the card's fill, not a white page (a document shows its file type). */
+.launcher-detail-art.is-page { width: 168px; aspect-ratio: 1; }
+/* An audiobook's cover is square. An album's or playlist's is smaller,
+   the height of the title, facts, genres and buttons beside it, so its
+   songs start higher; with no genres the buttons sit at its foot. */
+.launcher-detail-art.is-square { width: 168px; aspect-ratio: 1; }
+.launcher-detail-art.is-square.is-album { width: 124px; }
+.launcher-detail-head:has(.is-album) .launcher-detail-lead { min-height: 124px; }
+.launcher-detail-head:has(.is-album) .launcher-detail-buttons { margin-top: auto; }
+.launcher-detail-art.is-dish { width: 160px; aspect-ratio: 4 / 3; }
+/* A recipe's head rides in the scrolling body, already inside its margins. */
+.launcher-detail-main > .launcher-detail-head { margin: 0 0 18px; }
+/* A photo or video sits whole, as Google and Apple Photos show one: a wide
+   one fills the column's width, an upright one the stage's height. It holds
+   a 4:3 frame while it loads. */
+.launcher-detail-art.is-photo { --stage: min(60vh, 540px); display: flex; justify-content: flex-start; align-items: flex-start; width: 100%; max-height: var(--stage); aspect-ratio: auto; background: none; box-shadow: none; overflow: visible; }
+.launcher-detail-art.is-photo::after { content: none; }
+.launcher-detail-art.is-photo:has(img.is-loading) { aspect-ratio: 4 / 3; }
+/* While a photo loads its thumbnail stands in, in a viewer at the photo's height. */
+.launcher-detail.is-viewer .launcher-detail-art.is-photo.is-thumb img { width: 100%; object-fit: contain; }
+.launcher-detail-art.is-thumb .launcher-thumb-fallback { display: none; }
+.launcher-detail-art.is-photo img,
+.launcher-detail-art.is-photo video { position: static; display: block; width: auto; height: auto; max-width: 100%; max-height: var(--stage); border-radius: var(--radius-lg); }
+/* A document's stage shows a large file-type icon, not the file, since a
+   document may be private: a Finder-style page with its type ("PDF") on it. */
+.launcher-detail-art.is-doc { padding: 0 0 24px; }
+.launcher-detail-filetype { width: 128px; height: 160px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); --type: #6b6b75; }
+.launcher-detail-filetype .page { stroke: rgba(0, 0, 0, 0.12); stroke-width: 1; }
+.launcher-detail-filetype .fold { fill: #d4d4da; stroke: rgba(0, 0, 0, 0.12); stroke-width: 1; stroke-linejoin: round; }
+.launcher-detail-filetype text { fill: var(--type); font: 600 15px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; letter-spacing: 0.04em; }
+.launcher-detail-filetype[data-type='pdf'] { --type: #d93a2b; }
+.launcher-detail-filetype:is([data-type='png'], [data-type='jpg'], [data-type='jpeg'], [data-type='gif'], [data-type='webp'], [data-type='heic']) { --type: #7b4fd6; }
+.launcher-detail-filetype:is([data-type='doc'], [data-type='docx']) { --type: #2b6fd9; }
+.launcher-detail-filetype:is([data-type='xls'], [data-type='xlsx'], [data-type='csv']) { --type: #1f8f4e; }
+/* The video player sizes itself to the video's shape, as large as the stage
+   holds, so its rounded corners are the picture's own. */
+.launcher-detail-art:has(.vp) { container-type: inline-size; }
+.vp { position: relative; flex: none; width: min(100cqw, var(--stage) * var(--ar)); aspect-ratio: var(--ar); border-radius: var(--radius-lg); overflow: hidden; background: #000; }
+.launcher-detail-art.is-photo .vp video { width: 100%; height: 100%; max-height: none; object-fit: contain; cursor: pointer; }
+.vp button { display: grid; place-items: center; border: none; background: none; color: #fff; cursor: pointer; }
+.vp svg { width: 18px; height: 18px; fill: currentColor; }
+.vp .vp-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vp-big { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 64px; height: 64px; border-radius: 50%; background: rgba(40, 40, 46, 0.45) !important; backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); }
+.vp-big svg { width: 28px; height: 28px; margin-left: 3px; }
+.vp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(40, 40, 46, 0.45); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); color: #fff; transition: opacity 0.3s; }
+.vp-bar { container-type: inline-size; }
+.vp-bar button { flex: none; width: 30px; height: 30px; border-radius: 50%; }
+.vp-bar button:hover { background: rgba(255, 255, 255, 0.14); }
+.vp.is-idle .vp-bar { opacity: 0; }
+.vp.is-idle { cursor: none; }
+.vp-time { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.85); }
+.vp input[type='range'] { flex: 1; min-width: 40px; height: 4px; margin: 0; appearance: none; border-radius: var(--radius-pill); background: linear-gradient(#fff, #fff) 0 / var(--p) 100% no-repeat, rgba(255, 255, 255, 0.3); cursor: pointer; }
+.vp input[type='range']::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity 0.15s; }
+.vp input[type='range']:hover::-webkit-slider-thumb { opacity: 1; }
+.vp input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: #fff; }
+/* An upright video's bar is too narrow for the times; the scrubber stays. */
+@container (max-width: 240px) { .vp-time { display: none; } }
+.vp:fullscreen { border-radius: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.launcher-detail-art .launcher-thumb-fallback { width: 32px; height: 32px; }
+/* Detail views keep to the type scale (docs/design-system.md): body text in
+   text-sm; facts, labels, values, buttons, block heads and heads inside text
+   in text-sm; small print (notes, comments, alerts) in text-xs. Only
+   the title and the reader run larger. */
 .launcher-detail-title {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
 	margin: 0;
-	font-size: 1.2rem;
+	font-size: var(--text-xl);
 	font-weight: 600;
 	line-height: 1.25;
-	color: var(--hero-search-text);
+	letter-spacing: -0.01em;
+	color: var(--color-content);
 }
-.launcher-detail-facts {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 6px;
-	font-size: 0.72rem;
-	color: var(--hero-search-text-dim);
-}
+/* A feed's icon sits on the title's first line, however many it wraps to. */
+.launcher-detail-feed { flex: none; width: 22px; height: 22px; margin-top: 0.05em; border-radius: var(--radius-sm); object-fit: cover; }
+/* Under the title: the facts as one quiet line of text, then the tags and
+   people as chips, so only the tags look like things. */
+.launcher-detail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.launcher-detail-chips:empty { display: none; }
+.launcher-detail-chips > .launcher-tags { display: contents; }
+.launcher-detail-chips > .launcher-detail-people { flex-basis: 100%; }
+.launcher-detail-facts { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; font-size: var(--text-sm); font-weight: 500; color: var(--color-content-dim); }
+.launcher-detail-facts[hidden] { display: none; }
 /* A fact stays whole; one wider than the panel (a long address) ends in an ellipsis. */
-.launcher-detail-facts > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.launcher-detail-facts > span + span::before { content: '·'; margin-right: 6px; }
-.launcher-detail-rating { display: inline-flex; align-items: center; gap: 3px; color: var(--hero-search-text-strong); }
-.launcher-detail-rating svg { width: 11px; height: 11px; color: var(--accent, #f5b942); }
-.launcher-detail-info .launcher-tags { flex-wrap: wrap; }
-.launcher-detail-buttons { display: flex; gap: 8px; margin-top: 6px; }
-.launcher-detail-head { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-/* Compact (an event): buttons to the right of the title and facts. */
-.launcher-detail-body.is-compact { align-items: center; }
-.launcher-detail-body.is-compact .launcher-detail-info { flex: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
-.launcher-detail-body.is-compact .launcher-detail-buttons { margin-top: 0; flex-shrink: 0; }
-.launcher-detail-body.is-compact .launcher-detail-buttons:empty { display: none; }
+/* Each fact carries its dot in a gutter on its left; the gutter of the first
+   fact on every line sits outside the clip, so a wrapped line starts clean. */
+.launcher-detail-facts { margin-left: -17px; clip-path: inset(0 0 0 17px); }
+.launcher-detail-facts > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 17px; }
+/* A fact can be a link (where a recipe came from): quiet until hovered. */
+.launcher-detail-facts a { color: inherit; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; }
+.launcher-detail-facts a:hover { color: var(--color-content-muted); text-decoration-color: currentColor; }
+.launcher-detail-facts > span::before { content: '·'; display: inline-block; width: 17px; margin-left: -17px; text-align: center; opacity: 0.6; }
+.launcher-detail-rating { display: inline-flex; align-items: center; gap: 3px; color: var(--color-content-muted); }
+.launcher-detail-rating svg { width: 11px; height: 11px; color: var(--accent); }
+.launcher-detail-rating.is-stars { gap: 2px; }
+.launcher-detail-rating.is-stars svg.is-off { color: var(--color-content-dim); opacity: 0.5; }
+.launcher-detail-rating.is-stars > span { margin-left: 6px; }
 @media (max-width: 640px) {
-	.launcher-detail-body.is-compact .launcher-detail-info { flex-direction: column; align-items: flex-start; gap: 8px; }
-	/* An event on a phone: a small icon beside the title, then the date, time
-	   and place across the full width, so they keep to one line. */
-	.launcher-detail-body.is-compact { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; }
-	.launcher-detail-body.is-compact .launcher-detail-info,
-	.launcher-detail-body.is-compact .launcher-detail-head { display: contents; }
-	.launcher-detail-poster.is-icon { width: 40px; }
-	.launcher-detail-body.is-compact .launcher-detail-title { font-size: 1.05rem; }
-	.launcher-detail-body.is-compact .launcher-detail-facts,
-	.launcher-detail-body.is-compact .launcher-detail-head > :not(.launcher-detail-title),
-	.launcher-detail-body.is-compact .launcher-detail-buttons { grid-column: 1 / -1; }
+	.launcher-detail-bar { margin: 2px 8px 12px; }
+	/* One column on a phone, scrolling as a whole: the title and art, then
+	   the rows and actions, then the text. */
+	.launcher-detail { display: block; overflow-y: auto; }
+	.launcher-detail-split { display: flex; flex-direction: column; gap: 18px; margin: 0 14px; }
+	.launcher-detail-main { display: contents; }
+	.launcher-detail-head { margin: 0 14px 18px; }
+	.launcher-detail-head.is-beside { flex-wrap: wrap; }
+	/* An event's day tile stays beside its title, however long, as on a wide
+	   screen; Join call takes its own row under them. */
+	.launcher-detail.is-event .launcher-detail-head.is-beside { gap: 16px; }
+	.launcher-detail.is-event .launcher-detail-head.is-beside > .launcher-detail-lead { flex-basis: 0; }
+	.launcher-detail.is-event .launcher-detail-head.is-beside > .launcher-detail-buttons { flex-basis: 100%; }
+	/* A cover on a phone, as Books and Play Books show one: the art on top
+	   at half the width, then the title, facts, chips and Open centred
+	   under it, then the rows and the text on the left. */
+	.launcher-detail.is-cover .launcher-detail-head.is-beside { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside > .launcher-detail-lead { display: contents; }
+	/* The lead's own spacing between the title, facts and chips; the art and Open stand a little apart. */
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-art { order: -1; align-self: center; margin: 0 0 8px; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-art:is(.is-poster, .is-page) { width: 50%; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside :is(.launcher-detail-title, .launcher-detail-facts, .launcher-detail-chips) { justify-content: center; text-align: center; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-stats { align-self: center; }
+	/* Centred, the first fact has no edge to hide its dot behind. */
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-facts { margin-left: 0; clip-path: none; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-facts > span:first-child { padding-left: 0; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-facts > span:first-child::before { display: none; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-buttons { order: 2; align-self: center; justify-content: center; margin-top: 8px; }
+	.launcher-detail.is-cover .launcher-detail-head.is-beside .launcher-detail-fields { order: 3; }
+	/* A photo, document or video the same way: its picture on top, the
+	   title, facts and Open centred under it, then the rows on the left. */
+	.launcher-detail.is-viewer .launcher-detail-side :is(.launcher-detail-title, .launcher-detail-facts, .launcher-detail-chips) { justify-content: center; text-align: center; }
+	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts { margin-left: 0; clip-path: none; }
+	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts > span:first-child { padding-left: 0; }
+	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts > span:first-child::before { display: none; }
+	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-buttons { justify-content: center; margin-top: 0; }
+	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-refused { align-self: center; text-align: center; }
+	.launcher-detail-art { order: 2; margin-top: 0; }
+	.launcher-detail-art.is-poster { width: 108px; }
+	.launcher-detail-art.is-page { width: 150px; }
+	.launcher-detail-art.is-photo,
+	.launcher-detail.is-viewer .launcher-detail-art.is-photo { --stage: 50vh; height: auto; max-height: var(--stage); }
+	.launcher-detail-filetype { width: 96px; height: 120px; }
+	.launcher-detail-side { order: 3; align-self: stretch; max-height: none; overflow: visible; }
+	.launcher-detail-prose { order: 4; padding-top: 0; }
+	/* The poster is the picture here: the backdrop behind the title would show the film twice. */
+	.launcher-detail.has-backdrop .launcher-detail-backdrop { display: none; }
+	.launcher-detail.has-backdrop .launcher-detail-head { margin-top: 0; }
+	/* Nothing closes the palette on a phone but clearing the search: a close button ends the bar. */
+	.launcher-detail-close { display: inline-grid; }
 }
+.launcher-detail-lead .launcher-tags { flex-wrap: wrap; }
+.launcher-detail-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+/* The app refused Download: the button greys out where it is, and one quiet
+   line under the row says why. A settings problem, not a crash, so not red. */
+.launcher-detail-refused {
+	max-width: 52ch;
+	margin: 6px 0 0;
+	color: var(--color-content-dim);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+}
+.launcher-detail-people { display: flex; flex-wrap: wrap; gap: 6px; }
 .launcher-detail-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
 	padding: 6px 12px;
 	border: none;
-	border-radius: var(--radius-sm, 6px);
+	border-radius: var(--radius-sm);
 	background: var(--hero-search-chip-bg);
-	color: var(--hero-search-text-strong);
+	color: var(--color-content-muted);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
-	font-size: 0.75rem;
-	font-weight: 600;
+	font-size: var(--text-sm);
+	font-weight: 500;
 	cursor: pointer;
 	transition: background-color 200ms var(--ease-standard), color 200ms var(--ease-standard),
 		box-shadow 200ms var(--ease-standard), filter 150ms var(--ease-standard), scale 150ms var(--ease-standard);
@@ -2043,16 +2391,30 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-btn:not(:disabled):hover { filter: brightness(1.08); }
 .launcher-detail-btn svg { width: 13px; height: 13px; }
 .launcher-detail-btn.is-primary {
-	background: var(--accent, #f5b942);
-	color: #09090b;
+	background: var(--accent);
+	color: var(--on-accent);
 	box-shadow: none;
 }
 .launcher-detail-btn.is-primary.is-done {
 	background: var(--hero-search-chip-bg);
-	color: var(--hero-search-text-dim);
+	color: var(--color-content-dim);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
 }
 .launcher-detail-btn:disabled { cursor: default; }
+.launcher-detail-btn:not(.is-primary):disabled { opacity: 0.5; }
+/* Busy Download dims and spins, like a switch saving. */
+.launcher-detail-btn.is-busy { opacity: 0.6; }
+.launcher-detail-btn .launcher-spinner { width: 11px; height: 11px; }
+/* Dark on the yellow; !important to beat the results' own kbd colours. */
+/* A switch (an article's Star and Read): plain while off; on, a neutral tint
+   with the icon and the edge in the accent, so it never reads as a second
+   yellow button. */
+.launcher-detail-btn.is-toggle:disabled { opacity: 0.6; }
+.launcher-detail-btn.is-toggle.is-on {
+	background: var(--launcher-sel);
+	box-shadow: inset 0 0 0 1px var(--accent);
+}
+.launcher-detail-btn.is-toggle.is-on svg { color: var(--accent); }
 /* A press dips the button; Request → Requested lands with a small pop. */
 .launcher-detail-btn:not(:disabled):active,
 .launcher-request:not(:disabled):active { scale: 0.96; }
@@ -2070,16 +2432,16 @@ body.search-active .launcher-host { z-index: 40; }
 	.launcher-detail-btn:not(:disabled):active,
 	.launcher-request:not(:disabled):active { scale: none; }
 }
-.launcher-detail-error { font-size: 0.72rem; }
+.launcher-detail-error { font-size: var(--text-xs); }
 /* The app's own font, like the rest of the panel: a system-font stack
    fell through to the browser default where those fonts aren't installed. */
 .launcher-detail-text {
 	max-width: 72ch;
 	margin: 18px 20px 0;
 	font-family: var(--font-mono);
-	font-size: 0.78rem;
-	line-height: 1.7;
-	color: var(--hero-search-text-strong);
+	font-size: var(--text-sm);
+	line-height: 1.55;
+	color: var(--color-content-muted);
 }
 .launcher-detail-text p { margin: 0 0 10px; white-space: pre-line; }
 .launcher-detail-text p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
@@ -2087,59 +2449,222 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-placeholder { max-width: 56ch; }
 .launcher-detail-placeholder .launcher-skeleton-line { display: block; width: 100%; margin: 0 0 12px; }
 .launcher-detail-placeholder .launcher-skeleton-line.is-short { width: 55%; }
-.launcher-detail-tagline { font-style: italic; color: var(--hero-search-text-dim); }
-.launcher-detail-cast { color: var(--hero-search-text-dim); }
-.launcher-detail-cast span { color: var(--hero-search-text-strong); font-weight: 600; margin-right: 4px; }
+/* The rest of a loading view: bars in the place and size of what they
+   stand for (rows, chips, a film's backdrop, a dish, the no-description line). */
+.launcher-detail-pending .launcher-skeleton-line { display: block; height: 10px; margin: 5px 0; }
+.launcher-detail-pending dt .launcher-skeleton-line { width: 64px; }
+.launcher-skeleton-line.is-chips { display: block; width: 150px; height: 12px; margin: 5px 0; }
+.launcher-detail-backdrop.launcher-skeleton-line { display: block; width: 100%; height: 210px; margin: 0; border-radius: 0; }
+.launcher-detail-none.launcher-skeleton-line { flex: none; width: 96px; height: 10px; margin: 5px 0; }
+.launcher-detail-art.is-pending { box-shadow: none; }
+.launcher-detail-art.is-pending .launcher-thumb-fallback { display: none; }
+/* No text beside the rows: one quiet line where the text would start.
+   A phone stacks the rows under the head, so nothing is left blank there. */
+.launcher-detail-none { display: none; }
+@media (min-width: 641px) {
+	.launcher-detail-main:has(.launcher-detail-none) { display: flex; flex-direction: column; mask-image: none; }
+	.launcher-detail-prose:has(> .launcher-detail-none) { flex: 1; display: flex; }
+	/* Empty while it loads, which the prose would otherwise hide. */
+	.launcher-detail-prose > .launcher-detail-none { display: grid; }
+	.launcher-detail-none { flex: 1; display: grid; place-items: start; min-height: 0; margin: 0; color: var(--color-content-dim); font-size: var(--text-sm); }
+}
+/* Not italic: the app's fonts have no italic, and the browser fell back to a monospace one. */
+.launcher-detail-tagline { color: var(--color-content-dim); }
+.launcher-detail-cast { color: var(--color-content-dim); }
+.launcher-detail-cast span { color: var(--color-content-muted); font-weight: 500; margin-right: 4px; }
 
-/* Detail view: pinned mark, a fields grid (Plane), Markdown or HTML (a memo,
-   a work item's description) with a live checklist, and a row's done count. */
-.launcher-detail-pinned { display: inline-flex; align-items: center; gap: 3px; color: var(--accent, #f5b942); }
+/* Detail view: pinned mark, facts with a dot (state, priority) or in red
+   (overdue), chips under them (labels, people), a fields grid, Markdown or
+   HTML (a memo, a task's description) with a live checklist, and a row's
+   done count. */
+.launcher-detail-pinned { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); }
 .launcher-detail-pinned svg { width: 11px; height: 11px; }
+/* Only a fact with a state dot is a flex row: plain text stays text, so a
+   long one ends in an ellipsis instead of spilling past both edges. */
+.launcher-fact:has(> i) { display: inline-flex; align-items: center; gap: 5px; }
+/* The dot before a fact is a flex item too: take the gap back off it. */
+.launcher-fact:has(> i)::before { margin-right: -5px; }
+.launcher-fact i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.launcher-fact.is-warn { color: var(--warn-text); }
+/* A due or overdue date isn't told by red alone: an alert mark leads it. */
+.launcher-fact.is-warn::before,
+.launcher-field-value.is-warn::before {
+	content: '';
+	display: inline-block;
+	flex: none;
+	width: 0.875em;
+	height: 0.875em;
+	margin-right: 0.25em;
+	vertical-align: -0.125em;
+	background: currentColor;
+	--alert-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+	-webkit-mask: var(--alert-mark) center / contain no-repeat;
+	mask: var(--alert-mark) center / contain no-repeat;
+}
+/* How far you have read or listened: a short bar before the share. */
+.launcher-fact:has(> .launcher-fact-bar) { display: inline-flex; align-items: center; gap: 6px; }
+.launcher-fact:has(> .launcher-fact-bar)::before { margin-right: -6px; }
+.launcher-fact-bar { flex: none; width: 44px; height: 4px; border-radius: 2px; background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); overflow: hidden; }
+.launcher-fact-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.launcher-detail-chips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--color-content-dim); }
+.launcher-detail-chips em { font-style: normal; color: var(--color-content-dim); margin-right: 2px; }
+/* Genres and labels are words, not buttons: no pill, a dot between them
+   as on the facts line. A person keeps their initials. */
+.launcher-detail-chips .launcher-field-chip:not(:has(> b)) { padding: 0; border-radius: 0; background: none; font-size: var(--text-sm); }
+.launcher-detail-chips .launcher-field-chip:not(:has(> b)) + .launcher-field-chip:not(:has(> b))::before { content: '·'; margin: 0; opacity: 0.6; }
 .launcher-detail-fields {
 	display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px;
-	margin: 18px 20px 0; padding: 14px 16px; font-size: 0.78rem;
-	border: 1px solid var(--hero-search-chip-border); border-radius: var(--radius-md, 10px);
+	/* Plain rows, no box and no hairline: the gap alone sets them apart. */
+	margin: 16px 20px 0; font-size: var(--text-sm);
 }
-.launcher-detail-fields dt { color: var(--hero-search-text-dim); }
-.launcher-detail-fields dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; color: var(--hero-search-text-strong); min-width: 0; }
+.launcher-detail-fields dt { font-weight: 400; color: var(--color-content-dim); }
+/* A row's note: a quieter line under its value (a file's size). */
+.launcher-field-note { flex-basis: 100%; font-size: var(--text-xs); color: var(--color-content-dim); overflow-wrap: anywhere; }
+/* A note in parts ("ƒ/1.6 · 1/2538 s · ISO 50") breaks only between them,
+   and the dot of a part that starts a line is clipped, as in the facts line. */
+.launcher-field-parts { display: flex; flex-wrap: wrap; margin-left: -17px; clip-path: inset(0 0 0 17px); }
+.launcher-field-parts > span { white-space: nowrap; padding-left: 17px; }
+.launcher-field-parts > span::before { content: '·'; display: inline-block; width: 17px; margin-left: -17px; text-align: center; opacity: 0.6; }
+.launcher-detail-fields dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; color: var(--color-content-muted); min-width: 0; }
 .launcher-field-value, .launcher-field-chip { display: inline-flex; align-items: center; gap: 6px; }
-.launcher-field-value.is-warn { color: #f87171; }
-.theme-light .launcher-field-value.is-warn { color: #b91c1c; }
-.launcher-field-value i, .launcher-field-chip i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
-.theme-light .launcher-field-value i, .theme-light .launcher-field-chip i { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
-.launcher-field-chip { padding: 1px 8px 1px 6px; border-radius: 999px; border: 1px solid var(--hero-search-chip-border); font-size: 0.72rem; }
-.launcher-field-chip b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -4px; border-radius: 50%; font-size: 0.58rem; font-weight: 600; background: var(--hero-search-chip-border); }
-.launcher-detail-md { max-width: 72ch; margin: 18px 20px 0; font-size: 0.85rem; line-height: 1.6; color: var(--hero-search-text-strong); overflow-wrap: anywhere; }
+/* A long unbroken value (a camera's file name) wraps inside the pane instead of running past its edge. */
+.launcher-field-value { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.launcher-field-value.is-warn { color: var(--warn-text); }
+.launcher-field-value i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--hero-search-chip-border); }
+/* One chip wherever it sits, under the title or in a row: a filled pill in
+   caption type (docs/design-system.md, Pill / chip), with a dot only when the
+   source gives a colour, or a person's initials. It never wraps inside: a
+   long one ends in an ellipsis, and its whole text shows on hover. */
+.launcher-field-chip { max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 400; line-height: 1.5; background: var(--hero-search-chip-bg); color: var(--color-content-dim); white-space: nowrap; }
+.launcher-field-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.launcher-field-chip i { width: 6px; height: 6px; box-shadow: none; }
+/* Tags under a title look like a recipe's or a memo's, the dot in their colour. */
+.launcher-field-chip b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -4px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; background: var(--hero-search-chip-border); }
+/* A work item's comments under its text: a name and time, then the comment. */
+/* Comments under a hairline, each on its own faint card in smaller type, so
+   they read as replies and not as more of the description. */
+.launcher-detail-comments { max-width: 72ch; margin: 24px 20px 0; padding-top: 16px; border-top: 1px solid var(--hero-search-chip-border); display: flex; flex-direction: column; gap: 8px; }
+.launcher-detail-comments h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: var(--text-sm); font-weight: 600; color: var(--color-content-muted); }
+.launcher-detail-comments h4 span { font-weight: 500; color: var(--color-content-dim); }
+.launcher-detail-comments article { padding: 10px 12px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); }
+.launcher-detail-comments header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: var(--text-xs); font-weight: 500; color: var(--color-content); }
+.launcher-detail-comments header b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); background: var(--hero-search-chip-border); }
+.launcher-detail-comments time { font-weight: 400; color: var(--color-content-dim); }
+.launcher-detail-comments .launcher-detail-md { margin: 0 0 0 28px; font-size: var(--text-xs); line-height: 1.55; color: var(--color-content-dim); }
+.launcher-detail-comments .launcher-detail-md > :last-child { margin-bottom: 0; }
+.launcher-detail-prose .launcher-detail-comments { margin: 16px 0 0; }
+.launcher-detail-md { max-width: 72ch; margin: 18px 20px 0; font-size: var(--text-sm); line-height: 1.55; color: var(--color-content-muted); overflow-wrap: anywhere; }
 .launcher-detail-md > :first-child { margin-top: 0; }
-.launcher-detail-md h1, .launcher-detail-md h2, .launcher-detail-md h3 { font-size: 0.95rem; font-weight: 600; margin: 16px 0 6px; }
-.launcher-detail-md h1 { font-size: 1.02rem; }
+.launcher-detail-md :is(h1, h2, h3, h4, h5, h6) { font-size: var(--text-sm); font-weight: 600; margin: 16px 0 6px; color: var(--color-content); }
 .launcher-detail-md p, .launcher-detail-md ul, .launcher-detail-md ol, .launcher-detail-md pre, .launcher-detail-md blockquote { margin: 0 0 10px; }
 .launcher-detail-md ul, .launcher-detail-md ol { padding-left: 20px; }
 .launcher-detail-md ul { list-style: disc; }
 .launcher-detail-md ol { list-style: decimal; }
-.launcher-detail-md li::marker { color: var(--hero-search-text-dim); }
-.launcher-detail-md li:has(> input[type='checkbox']) { list-style: none; margin-left: -20px; position: relative; padding: 3px 0; }
-.launcher-detail-md li:has(> input:checked) { color: var(--hero-search-text-dim); text-decoration: line-through; text-decoration-color: rgba(127, 127, 127, 0.6); }
-.launcher-detail-md input[type='checkbox'] { width: 15px; height: 15px; margin: 0 8px 0 0; vertical-align: -2px; cursor: pointer; accent-color: var(--accent, #f5b942); }
+/* Room for "10." in the mono font; 20px fits a bullet but clips a number. */
+.launcher-detail-md ol { padding-left: 4ch; }
+.launcher-detail-md li::marker { color: var(--color-content-dim); }
+/* A task row is plain inline text, so the spaces round an emphasis stay (a
+   flex row trims them). The box floats in the row's padding, so every line
+   of text hangs level and the space after the box falls away. A nested list
+   drops under it from the row's edge, an error line from the text's. */
+.launcher-detail-md li:has(> input[type='checkbox']) { list-style: none; margin-left: -20px; position: relative; padding: 3px 0 3px calc(1rem + 8px); }
+.launcher-detail-md li:has(> input[type='checkbox']) > :is(input, .launcher-check-spin) { float: left; margin-left: calc(-1rem - 8px); }
+.launcher-detail-md li:has(> input[type='checkbox']) > :is(ul, ol) { clear: left; margin-left: calc(-1rem - 8px); }
+.launcher-detail-md li:has(> input[type='checkbox']) > .launcher-check-error { clear: left; margin-left: 0; }
+.launcher-detail-md li:has(> input:checked) { color: var(--color-content-dim); text-decoration: line-through; }
+/* Vikunja's editor draws the box in a label and the text in a block beside it. */
+.launcher-detail-md li[data-type='taskItem'] { list-style: none; margin-left: -20px; padding: 3px 0; display: flex; flex-wrap: wrap; align-items: baseline; }
+.launcher-detail-md li[data-type='taskItem'] > label { flex: none; }
+.launcher-detail-md li[data-type='taskItem'] > div { flex: 1; min-width: 0; }
+.launcher-detail-md li[data-type='taskItem'] > div > p { margin: 0; }
+.launcher-detail-md li[data-type='taskItem'] > .launcher-check-error { flex-basis: 100%; }
+.launcher-detail-md li[data-type='taskItem']:has(> label > input:checked) > div > p { color: var(--color-content-dim); text-decoration: line-through; }
+.launcher-detail-md input[type='checkbox'] { flex: none; margin: 0.2em 8px 0 0; cursor: pointer; }
 .launcher-detail-md input[type='checkbox']:disabled { cursor: default; }
 .launcher-detail-md a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.launcher-detail-md img { max-width: 100%; border-radius: 8px; }
-.launcher-detail-md code { font-family: var(--font-mono); font-size: 0.78rem; padding: 1px 4px; border-radius: 4px; background: var(--hero-search-chip-border); }
-.launcher-detail-md pre { padding: 10px 12px; border-radius: 8px; background: rgba(127, 127, 127, 0.12); overflow-x: auto; }
+.launcher-detail-md img { max-width: 100%; border-radius: var(--radius-md); }
+.launcher-detail-md code { font-size: var(--text-sm); padding: 1px 4px; border-radius: var(--radius-sm); background: var(--hero-search-chip-border); }
+.launcher-detail-md pre { padding: 10px 12px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); overflow-x: auto; }
 .launcher-detail-md pre code { padding: 0; background: none; }
-.launcher-detail-md blockquote { padding-left: 12px; border-left: 3px solid var(--hero-search-chip-border); color: var(--hero-search-text-dim); }
+/* A table (a README's): columns apart, a hairline under each row. */
+.launcher-detail-md table { border-collapse: collapse; margin: 0 0 10px; font-size: var(--text-sm); }
+.launcher-detail-md :is(th, td) { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--hero-search-chip-border); }
+.launcher-detail-md th { font-weight: 600; color: var(--color-content); }
+.launcher-detail-md blockquote { padding-left: 12px; border-left: 3px solid var(--hero-search-chip-border); color: var(--color-content-dim); }
 .launcher-detail-md li.is-saving, .launcher-detail-md li.is-saving:has(> input:checked),
-.launcher-detail-md li.is-error, .launcher-detail-md li.is-error:has(> input:checked) { color: var(--hero-search-text-strong); text-decoration: none; }
-.launcher-detail-md li.is-saving > input { display: none; }
-.launcher-check-spin { display: inline-block; width: 13px; height: 13px; margin: 0 9px 0 1px; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--hero-search-chip-border); border-top-color: var(--accent, #f5b942); animation: launcher-check-spin 0.8s linear infinite; }
+.launcher-detail-md li.is-error, .launcher-detail-md li.is-error:has(> input:checked) { color: var(--color-content-muted); text-decoration: none; }
+.launcher-detail-md li.is-saving > div > p, .launcher-detail-md li.is-error > div > p { color: var(--color-content-muted); text-decoration: none; }
+.launcher-detail-md li.is-saving > input, .launcher-detail-md li.is-saving > label > input { display: none; }
+/* A recipe: ingredients beside the steps on a wide panel, above them on a phone.
+   The facts line's text size (0.75rem), and plain rows: no hairlines between
+   the ingredients, the gap alone sets them apart. */
+.launcher-detail-recipe { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px; margin: 0 0 4px; font-size: var(--text-sm); line-height: 1.6; color: var(--color-content-muted); }
+/* Each heading has its count on the right ("for 4", "5 steps"). */
+.launcher-detail-recipe:has(> section:only-child) { grid-template-columns: minmax(0, 1fr); }
+/* Three levels: Ingredients and Steps a size up in full colour, their
+   parts (Gravy, To finish) as small dim group labels, then the lines. */
+.launcher-detail-recipe h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: var(--text-base); font-weight: 600; color: var(--color-content); }
+.launcher-detail-recipe h4 span { font-size: var(--text-xs); font-weight: 400; color: var(--color-content-dim); }
+/* Who the ingredients serve, or what they make, after a person glyph. */
+/* The number keeps the heading's baseline: only the glyph centres on it. */
+.launcher-detail-serves { display: inline-flex; align-items: baseline; gap: 5px; }
+.launcher-detail-serves svg { flex: none; align-self: center; width: 13px; height: 13px; }
+.launcher-detail-recipe ul, .launcher-detail-recipe ol { margin: 0; padding: 0; }
+.launcher-detail-recipe li { list-style: none; }
+/* A wrapped ingredient's second line hangs under its first word, and the amount leads in bold. */
+.launcher-detail-recipe ul li { padding: 5px 0 5px 1.5em; text-indent: -1.5em; }
+.launcher-detail-recipe ul li b { font-weight: 600; color: var(--color-content); }
+.launcher-detail-recipe li.is-section { padding: 14px 0 2px; text-indent: 0; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); }
+.launcher-detail-recipe ol { counter-reset: step; }
+.launcher-detail-recipe ol li:not(.is-section) { counter-increment: step; position: relative; max-width: 68ch; padding: 0 0 14px 34px; }
+.launcher-detail-recipe ol li:not(.is-section)::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); background: var(--hero-search-chip-bg); border: 1px solid var(--hero-search-chip-border); }
+.launcher-detail-recipe ol li.is-section { padding: 4px 0 8px; }
+.launcher-detail-recipe ol li b { display: block; font-weight: 600; color: var(--color-content); }
+/* The ingredients stay at the top while the steps scroll: a list longer than
+   the view scrolls on its own, so they never ride up with the steps. */
+/* One scroll for the recipe, its bar at the panel's edge clear of the text; the ingredients scroll under the pointer with no bar, the fade at their foot shows there is more. An album's songs scroll the same way. */
+.launcher-detail.is-reader .launcher-detail-split,
+.launcher-detail-split:has(.launcher-detail-recipe > section + section),
+.launcher-detail-split:has(.launcher-detail-tracks) { margin-right: -8px; }
+.launcher-detail.is-reader .launcher-detail-main,
+.launcher-detail-main:has(.launcher-detail-recipe > section + section),
+.launcher-detail-main:has(.launcher-detail-tracks) { padding-right: 28px; }
+.launcher-detail-recipe > section:first-child { position: sticky; top: 0; align-self: start; max-height: calc(var(--results-max-h, 60vh) - 140px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); }
+@media (max-width: 640px) {
+	.launcher-detail.is-reader .launcher-detail-split,
+	.launcher-detail-split:has(.launcher-detail-recipe > section + section),
+	.launcher-detail-split:has(.launcher-detail-tracks) { margin-right: 14px; }
+	.launcher-detail-recipe { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+	.launcher-detail-recipe > section:first-child { position: static; max-height: none; overflow: visible; mask-image: none; }
+}
+/* An album's or playlist's songs: number, title, artist and length in
+   columns, plain rows that tint on hover when they play. A row stays
+   inside its list: wider, it gave the pane a sideways scrollbar. No
+   heading: the song count is already in the facts beside the cover. */
+.launcher-detail-tracks { margin: 0 0 4px; font-size: var(--text-sm); color: var(--color-content-muted); }
+.launcher-detail-tracks ol { margin: 0; padding: 0; list-style: none; }
+.launcher-detail-track { display: grid; grid-template-columns: 22px minmax(0, 3fr) minmax(0, 2fr) auto; align-items: baseline; gap: 12px; width: 100%; padding: 6px 8px; margin: 0; box-sizing: border-box; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; }
+button.launcher-detail-track { cursor: pointer; }
+button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
+.launcher-detail-track-no { justify-self: start; color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
+.launcher-detail-track-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; color: var(--color-content); }
+.launcher-detail-track-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-content-dim); }
+.launcher-detail-track-time { color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
+/* On a phone the artist goes under the title. */
+@media (max-width: 640px) {
+	.launcher-detail-track { grid-template-columns: 22px minmax(0, 1fr) auto; row-gap: 0; }
+	.launcher-detail-track-title { grid-column: 2; grid-row: 1; }
+	.launcher-detail-track-artist { grid-column: 2; grid-row: 2; font-size: var(--text-xs); }
+	.launcher-detail-track-time { grid-column: 3; grid-row: 1; }
+}
+.launcher-check-spin { display: inline-block; width: 13px; height: 13px; margin: 0 9px 0 1px; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--hero-search-chip-border); border-top-color: var(--accent); animation: launcher-check-spin 0.8s linear infinite; }
 @keyframes launcher-check-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .launcher-check-spin { animation-duration: 2.4s; } }
-.launcher-check-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 3px 0 0 23px; font-size: 0.74rem; color: #f87171; }
-.theme-light .launcher-check-error { color: #b91c1c; }
-.launcher-check-error button { white-space: nowrap; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.launcher-progress { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; font-variant-numeric: tabular-nums; color: var(--hero-search-text-dim); white-space: nowrap; }
+.launcher-check-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 3px 0 0 23px; font-size: var(--text-xs); color: var(--warn-text); }
+.launcher-check-error button { white-space: nowrap; font: inherit; font-weight: 500; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.launcher-progress { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--color-content-dim); white-space: nowrap; }
 .launcher-progress svg { width: 12px; height: 12px; }
-.launcher-progress.is-done { color: #4ade80; }
+.launcher-progress.is-done { color: var(--success-text); }
 .theme-light .launcher-progress.is-done { color: #15803d; }
 
 /* Footer bar */
@@ -2151,7 +2676,8 @@ body.search-active .launcher-host { z-index: 40; }
 	height: 40px;
 	padding: 0 8px 0 14px;
 	border-top: 1px solid var(--hero-search-border);
-	font-size: 0.7rem;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
 .launcher-footer-hint { margin-right: auto; display: inline-flex; align-items: center; gap: 4px; }
@@ -2161,7 +2687,7 @@ body.search-active .launcher-host { z-index: 40; }
 	gap: 6px;
 	padding: 4px 6px;
 	border: none;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--hero-search-text-strong);
 	font: inherit;
@@ -2176,13 +2702,14 @@ body.search-active .launcher-host { z-index: 40; }
 	min-width: 18px;
 	height: 18px;
 	padding: 0 4px;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	background: var(--hero-search-chip-bg);
 	border: 1px solid var(--hero-search-chip-border);
 	color: var(--hero-search-text-dim);
 	/* System font: the bundled mono subset has no ↵ ⌘ ⇧ glyphs. */
 	font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-	font-size: 0.68rem;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	line-height: 1;
 }
 .hero-search-kbd { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
@@ -2195,18 +2722,20 @@ body.search-active .launcher-host { z-index: 40; }
 	z-index: 2;
 	width: min(280px, calc(100% - 16px));
 	padding: 6px;
-	border-radius: 12px;
-	background: var(--glass-menu-bg);
+	border-radius: var(--radius-md);
+	/* Safari drops a blur nested in the blurred panel, so the text behind
+	   showed through the tint alone: a near-opaque base under it. */
+	background: linear-gradient(var(--glass-menu-bg), var(--glass-menu-bg)), rgba(20, 20, 24, 0.9);
 	backdrop-filter: var(--glass-blur);
 	border: 1px solid var(--launcher-sel-ring);
 	box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 	animation: launcher-in 120ms var(--ease-standard, ease-out);
 }
+.theme-light .launcher-actions { background: linear-gradient(var(--glass-menu-bg), var(--glass-menu-bg)), rgba(255, 255, 255, 0.9); }
 .launcher-actions-title {
 	padding: 6px 8px 6px;
-	font-size: 0.65rem;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
+	font-size: var(--text-xs);
+	font-weight: 500;
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 	overflow: hidden;
@@ -2221,11 +2750,11 @@ body.search-active .launcher-host { z-index: 40; }
 	min-height: 34px;
 	padding: 6px 8px;
 	border: none;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--hero-search-text-strong);
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: var(--text-sm);
 	text-align: left;
 	cursor: pointer;
 }
@@ -2235,7 +2764,7 @@ body.search-active .launcher-host { z-index: 40; }
 /* Inputs at 16px on phones so iOS doesn't zoom on focus. */
 .hero-search-input { font-size: 16px; text-overflow: ellipsis; }
 @media (min-width: 768px) {
-	.hero-search-input { font-size: 0.95rem; }
+	.hero-search-input { font-size: var(--text-base); }
 }
 /* The open palette rises toward the top of the viewport (SearchBar sets
    --search-lift) so results get the screen height: on phones, right up
@@ -2250,33 +2779,72 @@ body.search-active .launcher-host { z-index: 40; }
 }
 
 /* ── Phones: search above the apps ─────────────────────────────
-   The bar sits in the page under the clock and weather, and its results
-   open downward as a separate card, clear of the on-screen keyboard. The
-   account button floats in the bottom-right corner. */
+   The bar sits in the page under the clock, and its results open
+   downward as a separate card, clear of the on-screen keyboard. */
 @media (max-width: 767px) {
-	.hero-area { margin-top: 0; margin-bottom: 1.5rem; }
+	.hero-area { margin-top: clamp(1.25rem, 4dvh, 2.5rem); margin-bottom: 0.5rem; }
 	.hero-search-form {
-		border-radius: 16px;
+		border-radius: var(--radius-lg);
 		box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.55);
 	}
 	.hero-search.is-open .hero-search-form {
-		border-radius: 16px;
+		border-radius: var(--radius-lg);
 		border-bottom-color: var(--hero-search-border);
 	}
 	.hero-search .launcher-panel,
 	.hero-search.is-open .launcher-panel {
 		margin-top: 8px !important;
-		border-radius: 16px !important;
+		border-radius: var(--radius-lg) !important;
 		border-top: 1px solid var(--hero-search-border) !important;
 	}
 	.launcher-footer-hint { display: none; }
 }
-@keyframes launcher-spin { to { transform: rotate(360deg); } }
-/* Mobile account button: bottom-right, above the home indicator. */
-.dock-account {
-	right: 12px;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+/* A phone: the bar keeps to the page's content edge, level with the clock
+   and the apps; its results run the screen's width, 8px in from each edge,
+   with a thin overlay-like scroll bar and no key hints on the footer. */
+@media (max-width: 640px) {
+	.hero-search .launcher-panel { left: calc(50% - 50vw + 8px); right: calc(50% - 50vw + 8px); }
+	.launcher-scroll { scrollbar-width: thin; scrollbar-color: var(--pill-border) transparent; }
+	.launcher-footer kbd, .launcher-actions kbd { display: none; }
 }
+@keyframes launcher-spin { to { transform: rotate(360deg); } }
+/* The corner actions, Settings top right and Edit bottom right: bare
+   icons (.icon-only) drawn with a heavier line, so they hold their own
+   on a photo. Brighter than the footer's text; on hover they take the
+   header triggers' box (see .header-trigger), and negative margins keep
+   that box from moving the page's edge. On a photo
+   the label keeps the page's text shadow and the icon gets it as a drop
+   shadow. */
+.corner-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: -0.375rem -0.625rem;
+	padding: 0.375rem 0.625rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--color-content);
+	font-family: inherit;
+	font-size: var(--text-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
+}
+.corner-action svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; stroke-width: 2; }
+.corner-action.icon-only { margin: -0.375rem; padding: 0.375rem; }
+/* Edit is the quieter of the two: a smaller pencil at the bottom. */
+.dashboard-footer .corner-action svg { width: 0.875rem; height: 0.875rem; }
+/* A newer Holm: a red dot on Settings' corner and beside About. */
+.corner-action { position: relative; }
+.update-dot { position: absolute; top: 0.125rem; right: 0.125rem; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #ef4444; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.update-dot.inline { position: static; display: inline-block; vertical-align: middle; margin-left: 0.375rem; box-shadow: none; }
+.corner-action:hover { background: var(--input-bg); border-color: var(--glass-border); }
+.corner-action:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
+.wallpaper-active .corner-action,
+.wallpaper-active .dashboard-footer .corner-action { color: #fff; text-shadow: var(--text-shadow-photo); }
+.wallpaper-active .corner-action svg { filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 
 /* SVG key glyphs (Keys.svelte) — sized to the kbd's text. */
 .kbd-glyph { width: 0.95em; height: 0.95em; flex-shrink: 0; }
@@ -2294,8 +2862,8 @@ body.search-active .launcher-host { z-index: 40; }
 	padding: 12px 14px 10px;
 	border-bottom: 1px solid var(--color-border-card, rgba(255, 255, 255, 0.08));
 }
-.tile-menu-name { font-size: 0.85rem; font-weight: 600; color: var(--color-content); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-menu-host { font-size: 0.7rem; color: var(--color-content-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-menu-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-menu-host { font-size: var(--text-xs); color: var(--color-content-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-menu-health {
 	padding: 12px 14px 10px;
 	border-bottom: 1px solid var(--color-border-card, rgba(255, 255, 255, 0.08));
@@ -2306,20 +2874,19 @@ body.search-active .launcher-host { z-index: 40; }
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
+	font-weight: 500;
 	line-height: 1;
-	text-transform: uppercase;
-	letter-spacing: 0.1em;
 }
-.health-brief-state i { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
-.health-brief-state.health-down { color: #ef4444; }
-.health-brief-state.health-down i { background: #ef4444; }
-.health-brief-state.health-slow { color: #f59e0b; }
-.health-brief-state.health-slow i { background: #f59e0b; }
+.health-brief-state i { width: 8px; height: 8px; border-radius: var(--radius-pill); flex-shrink: 0; }
+.health-brief-state.health-down { color: var(--warn-text); }
+.health-brief-state.health-down i { background: var(--warn-text); }
+.health-brief-state.health-slow { color: var(--caution-text); }
+.health-brief-state.health-slow i { background: var(--caution-text); }
 .health-brief-state.health-failed { color: var(--color-content-dim); }
 .health-brief-state.health-failed i { box-shadow: inset 0 0 0 1.5px #a1a1aa; }
-.health-brief-title { margin-top: 7px; font-size: var(--text-label); line-height: 1.4; font-weight: 600; color: var(--color-content); }
-.health-brief-rest { margin-top: 2px; font-size: var(--text-caption); line-height: 1.3; color: var(--color-content-muted); }
+.health-brief-title { margin-top: 7px; font-size: var(--text-sm); line-height: 1.4; font-weight: 600; color: var(--color-content); }
+.health-brief-rest { margin-top: 2px; font-size: var(--text-xs); line-height: 1.3; color: var(--color-content-muted); }
 .tile-menu-item {
 	display: flex;
 	align-items: center;
@@ -2328,10 +2895,10 @@ body.search-active .launcher-host { z-index: 40; }
 	margin: 0 6px;
 	padding: 7px 8px;
 	border: none;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	font: inherit;
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	text-align: left;
 	color: var(--color-content-muted);
 	text-decoration: none;
@@ -2345,7 +2912,7 @@ body.search-active .launcher-host { z-index: 40; }
 .tile-menu-sep { height: 1px; margin: 5px 0; background: var(--color-border-card, rgba(255, 255, 255, 0.08)); }
 
 /* Icons in the header's mono line: sized to the text and lifted onto its
-   cap height, since the uppercase line has no descenders. */
+   cap height. */
 .header-glyph { display: inline-flex; width: 1.05em; height: 1.05em; flex-shrink: 0; transform: translateY(-0.07em); }
 .header-glyph > svg { width: 100%; height: 100%; }
 /* The clock and the weather open menus; a soft glass pill on hover says
@@ -2357,7 +2924,7 @@ body.search-active .launcher-host { z-index: 40; }
 	padding: 0.1rem 0.55rem;
 	margin: -0.1rem -0.55rem;
 	border: 1px solid transparent;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	transition: background 0.15s, border-color 0.15s;
 }
 .header-trigger:hover,
@@ -2366,3 +2933,12 @@ body.search-active .launcher-host { z-index: 40; }
 	border-color: var(--glass-border);
 }
 .header-trigger:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
+/* A button drops the inherited text shadow; on a photo the triggers keep
+   the page's, so the weather matches the date beside it, and the glyph
+   takes it as a drop shadow. */
+.wallpaper-active .header-trigger { text-shadow: var(--text-shadow-photo); }
+.wallpaper-active .header-glyph svg { filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+
+/* The reader: an article in one readable column. */
+.launcher-detail.is-reader .launcher-detail-md { max-width: 68ch; margin: 0; font-size: var(--text-base); line-height: 1.6; }
+.launcher-detail.is-reader .launcher-detail-md img { max-width: 100%; height: auto; border-radius: var(--radius-md); }

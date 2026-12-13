@@ -4,6 +4,9 @@
 // - Everything outside the dialog is made `inert`, so Tab, screen readers and
 //   clicks can't reach the page behind it. That is the focus trap.
 // - Focus moves into the dialog on open and back to the opener on close.
+//   When nothing had focus before (a dialog open at page load), that first
+//   focus draws no ring until a key is pressed: the browser would count it as
+//   keyboard focus. A dialog opened from the keyboard keeps its ring.
 // - `onclose`, if given, runs on a click on the root itself: the backdrop
 //   around the modal's card.
 //
@@ -14,7 +17,7 @@
 const holds = new Map();
 
 const FOCUSABLE =
-	'[autofocus], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function dialog(node, { label, onclose } = {}) {
 	const opener = document.activeElement;
@@ -39,8 +42,14 @@ export function dialog(node, { label, onclose } = {}) {
 		}
 	}
 
+	const wake = () => delete node.dataset.quietFocus;
 	if (!node.contains(document.activeElement)) {
-		const target = node.querySelector(FOCUSABLE);
+		if (!opener || opener === document.body) {
+			node.dataset.quietFocus = '';
+			node.addEventListener('keydown', wake, { once: true });
+		}
+		// A control marked autofocus wins over document order.
+		const target = node.querySelector('[autofocus]:not([disabled])') || node.querySelector(FOCUSABLE);
 		if (target) target.focus({ preventScroll: true });
 		else {
 			node.tabIndex = -1;
@@ -54,6 +63,7 @@ export function dialog(node, { label, onclose } = {}) {
 		},
 		destroy() {
 			node.removeEventListener('click', onClick);
+			node.removeEventListener('keydown', wake);
 			for (const el of inerted) {
 				const n = holds.get(el) - 1;
 				if (n > 0) holds.set(el, n);

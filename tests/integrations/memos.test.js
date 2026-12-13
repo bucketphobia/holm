@@ -6,7 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import memos from '../../src/lib/server/integrations/memos.js';
+import memosModule from '../../src/lib/server/integrations/memos.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+
+const memos = prepare(memosModule);
 
 const content = '# Errands\n- [ ] milk\n- [x] eggs\n\n#todo';
 const memo = {
@@ -72,9 +75,13 @@ test('details: the body without the title heading or the tag line', async () => 
 	const { fetch } = fakeMemos('/api');
 	const d = await memos.details({ config: config('t-details'), params: { uid: 'abc123' }, fetch });
 	assert.equal(d.title, 'Errands');
-	assert.deepEqual(d.facts, ['Memos', 'Created Sep 3, 2026', 'Edited Nov 5, 2026', '1 of 2 done']);
-	assert.equal(d.pinned, true);
-	assert.deepEqual(d.genres, ['todo']);
+	assert.deepEqual(d.facts, [
+		{ label: 'Created', at: '2026-09-03T12:00:00Z' },
+		{ label: 'Edited', at: '2026-11-05T12:00:00Z' },
+		'1 of 2 done',
+		{ text: 'Pinned', icon: 'pin' }
+	]);
+	assert.deepEqual(d.chips, ['todo']);
 	assert.equal(d.markdown, '- [ ] milk\n- [x] eggs');
 	assert.deepEqual(d.checklist, { key: 'check', params: { uid: 'abc123' } });
 

@@ -13,7 +13,7 @@ branding:
   logo: "/icons/logo.svg"                     # Path in static/, full URL, or null for default
   favicon: "/icons/favicon.svg"               # Path in static/, full URL, or null (uses logo, then default)
   font:
-    family: "JetBrains Mono"
+    family: null                              # null = the device's own font; or a name, e.g. "JetBrains Mono"
     url: null                                 # JetBrains Mono is bundled; a stylesheet URL is only needed for another font
   theme_color: "#09090b"                      # PWA theme color and meta tag
   accent_color: "#f5b942"                     # Interactive accent: focus rings, selected states, hover halos
@@ -48,7 +48,7 @@ database:
 # ── Customization ───────────────────────────────────────────
 # When enabled, authenticated users get a Configure panel to:
 #   - Toggle app visibility, reorder apps, add bookmarks
-#   - Switch icon style (Colored / White / Grayed)
+#   - Switch icon style (Colored / Monochrome / Muted)
 # When disabled (the default if this block is missing), there is no Configure
 # panel: the dashboard shows a fixed grid from config, with no user settings.
 customization:
@@ -80,7 +80,7 @@ customization:
 #   name            Display label.
 #   url             Target URL.
 #   icon            Full-color icon (required). Prefixes: di:name (Dashboard Icons), si:name (Simple Icons), or full URL.
-#   icon_mono       Mono icon for white/grayed styles (optional). Same prefixes. Falls back to grayscale.
+#   icon_mono       Mono icon for the Monochrome and Muted styles (optional). Same prefixes. Falls back to grayscale.
 #   tile_color      Hex background for iOS-style brand tile (optional). e.g. "#FF0000".
 #   self_hosted     Marks as self-hosted (shows in onboarding). Default false.
 #   groups          Optional list of OIDC groups, e.g. ["arr"]. Only users in at least
@@ -193,8 +193,8 @@ search:
 # Pluggable third-party app adapters. Shipped adapters: Immich, Paperless,
 # Nextcloud, Planka, Karakeep, Linkwarden, Jellyfin, Plex, Navidrome,
 # Audiobookshelf, Mealie, Seerr, Calendar (CalDAV), Miniflux, Komga, Kavita,
-# Papra, Thingport, Memos, Plane, GitHub, Gitea. Add more in
-# src/lib/server/integrations/.
+# Papra, Thingport, Memos, Plane, GitHub, Gitea, Vikunja. Add your own
+# with integrations_dir (below).
 #
 # Each key must match the adapter's `id`. If an app in the section above has
 # the same `id`, the integration uses its icon; otherwise the adapter's own.
@@ -223,6 +223,14 @@ search:
 #
 # Generate one with:
 #   openssl rand -hex 32
+#
+# ── Your own integrations ─────────────────────────────────
+# A folder of integration files (docs/integrations.md), relative to this
+# file. Each .js file in it is loaded when Holm starts and is enabled like a
+# shipped one, with a block under integrations: below. A file may add an
+# integration, never replace a shipped one. Its code runs inside Holm and can
+# read every user's stored keys: only put files there you have read.
+# integrations_dir: ./integrations
 #
 integrations:
   immich:
@@ -370,7 +378,6 @@ integrations:
     name: "Plane"
     default_url: "https://plane.example.com"
     # default_workspace: "my-workspace"       # Pins the workspace slug for every user
-    # cache_ttl: 300                          # Seconds project names are cached per user (default 300)
     surfaces:
       search: true
       widgets: false
@@ -387,6 +394,14 @@ integrations:
     surfaces:
       search: true
       widgets: false
+  vikunja:
+    enabled: true
+    name: "Vikunja"
+    default_url: "https://vikunja.example.com"
+    # cache_ttl: 300                            # Seconds the Inbox and project names are cached per user (default 300)
+    surfaces:
+      search: true
+      widgets: false
 
   # Shared: one Invidious server for everyone, no sign-in. Pick one whose
   # /api/v1/search answers JSON; public servers often turn the API off.
@@ -399,7 +414,7 @@ integrations:
 
 # ── Wallpapers ──────────────────────────────────────────────
 wallpapers:
-  enabled: true                               # 326 wallpapers from DistroTube's set, fetched through Holm
+  enabled: true                               # 375 Unsplash photos, fetched through Holm
   # path: /wallpapers                         # or your own: a mounted folder of jpg/png/webp/avif
   # url: "https://images.example.com/{id}.jpg" # or a URL pattern, with count (and pad, start)
   # count: 120

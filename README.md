@@ -10,7 +10,7 @@ Most self-hosted dashboards are built by one admin, for one admin. Holm is for t
 
 - **Multi-user from the start.** Every person has their own layout, theme and bookmarks, stored server-side and synced across devices. You curate the catalog; they pick from it.
 - **Uses the login you already have.** OIDC with Authelia, Authentik, Keycloak, Zitadel or any provider. Give an app `groups:` and only those groups see it.
-- **A launcher, not just a grid.** Type anywhere (or `⌘K` / `Ctrl+K`) to find apps, run commands, and search inside Immich, Paperless, Nextcloud, Jellyfin, Plex, Navidrome, Audiobookshelf, Mealie, Seerr, Planka, Karakeep, Linkwarden, Miniflux, Komga, Kavita, Papra, Thingport, Memos, Plane, GitHub, Gitea and any CalDAV calendar, each with the user's own login, plus YouTube through an Invidious server you choose.
+- **A launcher, not just a grid.** Type anywhere (or `⌘K` / `Ctrl+K`) to find apps, run commands, and search inside Immich, Paperless, Nextcloud, Jellyfin, Plex, Navidrome, Audiobookshelf, Mealie, Seerr, Planka, Karakeep, Linkwarden, Miniflux, Komga, Kavita, Papra, Thingport, Memos, Plane, GitHub, Gitea, Vikunja and any CalDAV calendar, each with the user's own login, plus YouTube through an Invidious server you choose.
 - **Onboarding for non-technical people.** Welcome slides and per-app setup guides with App Store / Play links.
 - **One YAML file.** No admin UI to keep in sync. Apps, branding and most settings reload on save; OIDC, database and key settings need a restart.
 - **Small and private.** A single container (amd64 / arm64) with built-in SQLite, so there's no separate database to run. No telemetry. A few features reach public services; [what leaves the box](#what-leaves-the-box) lists them.
@@ -86,8 +86,8 @@ What Holm deliberately leaves out: server stats, container health, uptime widget
 
 ## Features
 
-- Per-user app grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / white / grayed)
-- 326 wallpapers or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily
+- Per-user app grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / monochrome / muted)
+- 375 Unsplash photos as wallpapers, each credited to its photographer, or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily
 - Brand tiles, Dashboard Icons and Simple Icons, custom mono icons
 - Launcher: frecency ranking, `!photos`-style scopes, `!settings` / `!theme` / `!wall` commands, instant answers for maths (`12*(3+4)`), unit conversions (`5 km in mi`, or just `72f`) and time zones (`3pm ist in london`), `/?q=` and OpenSearch so it can be your browser's search engine
 - Search inside your apps with per-user encrypted credentials ([supported apps](#supported-apps))
@@ -125,6 +125,7 @@ What Holm deliberately leaves out: server stats, container health, uptime widget
 | Thingport | 3D models; under `!tp`, collections and tags too |
 | Memos | Your own memos, opened in full with live checklists (Memos 0.26 or later) |
 | Plane | Work items, by title or ID, opened with state, assignees and description |
+| Vikunja | Tasks, open ones first, opened with live checklists; under `!vk`, typed text becomes a new task in your Inbox |
 | GitHub | Your repos, plus issues and PRs you're involved in (one owner's repos per token, plus public ones); under `!gh`, repos, issues and PRs in sections of their own |
 | Gitea | Repos, issues and PRs on your Gitea server; under `!gt`, in sections of their own |
 | Invidious | YouTube videos, from the Invidious server set in `config.yml`; no sign-in |
@@ -139,11 +140,11 @@ Holm has no telemetry. These features do talk to public services:
 
 | Feature | Goes to | From |
 |---|---|---|
-| Wallpapers | `wsrv.nl` (resizing) and `gitlab.com` (the wallpaper set), unless `wallpapers.path` or `url` is set | Holm's server |
+| Wallpapers | `wsrv.nl` (resizing) and `images.unsplash.com` (the wallpaper set), unless `wallpapers.path` or `url` is set | Holm's server |
 | `di:` / `si:` / Lucide icons | `cdn.jsdelivr.net`, `cdn.simpleicons.org` | Holm's server, cached a day; visitors' IPs don't reach them |
 | Seerr posters | `image.tmdb.org` | Holm's server |
 | YouTube search (Invidious) | The Invidious server in `integrations.invidious.default_url`, with the query; its thumbnails, which it may fetch from YouTube | Holm's server, only when Invidious is enabled |
-| Update notice | `api.github.com` (Holm's latest release) | Holm's server, at most every 6 hours; `update_check: { enabled: false }` turns it off |
+| Update notice | `api.github.com` (Holm's latest release), and `raw.githubusercontent.com` (that release's `CHANGELOG.md`) when it's newer | Holm's server, at most every 6 hours; `update_check: { enabled: false }` turns it off |
 | Weather | `api.open-meteo.com`; place search `geocoding-api.open-meteo.com`; "use my location" names the place with `nominatim.openstreetmap.org` | The visitor's browser, with the coordinates or the typed place |
 | GitHub integration | `api.github.com`, with the user's own token and the typed query | Holm's server, only for users who connect GitHub |
 | Fallback search | Google by default (`search.url`) | The visitor's browser, only when they send a query there |
@@ -165,4 +166,4 @@ Built with [SvelteKit](https://kit.svelte.dev/), [Tailwind CSS](https://tailwind
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The built-in wallpaper list comes from [Meelio](https://github.com/zainzafar90/meelio) under its MIT license, kept in `src/lib/wallpaperSet.js`; the photos are on [Unsplash](https://unsplash.com) under the Unsplash License.

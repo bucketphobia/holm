@@ -1,12 +1,16 @@
 // Unit tests for src/lib/server/integrations/navidrome.js: albums and
-// playlists in search carry the params to play them, and `queue` turns an
-// album or playlist into the corner player's tracks, in order.
+// playlists in search carry the params to play them and open their details,
+// `queue` turns an album or playlist into the corner player's tracks, in
+// order, and `details` lists them under the album's or playlist's facts.
 // Run: npm test
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import navidrome from '../../src/lib/server/integrations/navidrome.js';
+import { prepare } from '../../src/lib/server/integrations/contract.js';
+import navidromeFile from '../../src/lib/server/integrations/navidrome.js';
+
+const navidrome = prepare(navidromeFile);
 
 const config = { url: 'https://music.example.com/', username: 'sam', salt: 's', token: 't' };
 const ok = (body) => new Response(JSON.stringify({ 'subsonic-response': { status: 'ok', ...body } }), { headers: { 'content-type': 'application/json' } });
@@ -20,8 +24,8 @@ const replies = {
 		{ id: 'pl2', name: 'Morning', songCount: 3 },
 		{ id: 'pl3', name: 'One night', songCount: 1 }
 	] } },
-	getAlbum: { album: { song: [song('s1', 'One'), song('s2', 'Two')] } },
-	getPlaylist: { playlist: { entry: [song('s5', 'Five'), song('bad id', 'Skipped'), song('s3', 'Three')] } }
+	getAlbum: { album: { name: 'Night Songs', artist: 'The Lanterns', year: 2024, coverArt: 'al-1', genres: [{ name: 'Ambient' }], song: [song('s1', 'One'), song('s2', 'Two')] } },
+	getPlaylist: { playlist: { name: 'Night mix', owner: 'asha', changed: '2026-12-06T10:00:00Z', entry: [song('s5', 'Five'), song('bad id', 'Skipped'), { ...song('s3', 'Three'), artist: 'Paper Birds', duration: 3500 }] } }
 };
 
 function fakeFetch(failing = []) {
@@ -47,6 +51,8 @@ test('albums and matching playlists can be played; songs keep their track', asyn
 		['Night Drive', 'Song · The Lanterns', null, true]
 	]);
 	assert.equal(results[1].href, 'https://music.example.com/app/#/playlist/pl1/show');
+	assert.deepEqual(results.map((r) => r.detail || null), [{ type: 'album', id: 'al1' }, { type: 'playlist', id: 'pl1' }, { type: 'playlist', id: 'pl3' }, null]);
+	assert.deepEqual([results[0].meta.type, results[0].meta.square], ['Album', true]);
 	assert.equal(results[3].meta.track.stream, '/api/integrations/navidrome/proxy/stream/s9');
 });
 
@@ -77,10 +83,32 @@ test('a playlist queues its entries, skipping any without a usable id', async ()
 	assert.deepEqual(tracks.map((t) => t.title), ['Five', 'Three']);
 });
 
-test('queue params from the browser are checked before any request', async () => {
+test('queue and details params from the browser are checked before any request', async () => {
 	const { fetch, calls } = fakeFetch();
 	for (const params of [{}, { type: 'artist', id: 'ar1' }, { type: 'album', id: '../x' }, { type: 'playlist', id: 7 }]) {
 		assert.equal(await navidrome.queue({ config, params, fetch }), null);
+		assert.equal(await navidrome.details({ config, params, fetch }), null);
 	}
 	assert.deepEqual(calls, []);
+});
+
+test("an album's details: artist, year, length and genres over its tracks", async () => {
+	const { fetch, calls } = fakeFetch();
+	const d = await navidrome.details({ config, params: { type: 'album', id: 'al1' }, fetch });
+	assert.deepEqual(calls, ['getAlbum']);
+	assert.equal(d.title, 'Night Songs');
+	assert.equal(d.thumbnail, '/api/integrations/navidrome/proxy/cover/al-1');
+	assert.deepEqual(d.facts, ['The Lanterns', '2024', '2 songs', '6 min']);
+	assert.deepEqual(d.chips, ['Ambient']);
+	assert.deepEqual(d.tracks.map((t) => [t.title, t.stream]), [
+		['One', '/api/integrations/navidrome/proxy/stream/s1'],
+		['Two', '/api/integrations/navidrome/proxy/stream/s2']
+	]);
+});
+
+test("a playlist's details: owner, length, artists and when it changed, skipping unplayable entries", async () => {
+	const { fetch } = fakeFetch();
+	const d = await navidrome.details({ config, params: { type: 'playlist', id: 'pl1' }, fetch });
+	assert.deepEqual(d.facts, ['by asha', '2 songs', '1 h 2 min', '2 artists', { label: 'Updated', at: '2026-12-06T10:00:00Z' }]);
+	assert.deepEqual(d.tracks.map((t) => t.title), ['Five', 'Three']);
 });

@@ -1,6 +1,7 @@
 import { accessSync, existsSync, mkdirSync, constants } from 'fs';
 import { dirname, join } from 'path';
 import { getConfig, getIntegrationsConfig, getAppsConfig } from '$lib/server/config.js';
+import { loadIntegrationsFolder } from '$lib/server/integrations/index.js';
 import { healthSource } from '$lib/server/health/config.js';
 import { healthFor } from '$lib/server/health/index.js';
 import { getMasterKey } from '$lib/server/secrets.js';
@@ -10,7 +11,7 @@ import { clickActionWarnings } from '$lib/apps.js';
 
 // Runs once at startup. Any problem here stops Holm with the reason, rather
 // than serving with sign-in off or an encryption key nobody chose.
-export function init() {
+export async function init() {
 	const config = getConfig();
 	// The data dir holds the DB and, without HOLM_SECRET_KEY, the key file
 	// that encrypts integration tokens and signs sessions.
@@ -32,6 +33,9 @@ export function init() {
 		}
 	}
 	getMasterKey();
+
+	// The operator's own integrations, before the check below names them.
+	await loadIntegrationsFolder();
 
 	// Without default_url, each user picks the server URL, and Holm fetches
 	// it from inside your network.

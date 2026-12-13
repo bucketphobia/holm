@@ -2,7 +2,8 @@ import { readFileSync, statSync, watchFile } from 'fs';
 import { resolve, dirname } from 'path';
 import yaml from 'js-yaml';
 import { marked } from 'marked';
-import { version as APP_VERSION } from '../../../package.json';
+import pkg from '../../../package.json' with { type: 'json' };
+const APP_VERSION = pkg.version;
 import { getBrandColor } from './brandColors.js';
 import { canSeeApp, canSeeSection, sectionsFor } from './appAccess.js';
 import { latestRelease, updateFor } from './updateCheck.js';
@@ -10,7 +11,7 @@ import { substituteEnvVars } from './envVars.js';
 import { searchOnFocusError } from '../searchOnFocus.js';
 import { searchLookError } from '../searchLook.js';
 import { themeBackgroundError } from '../themeBackground.js';
-import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer } from './wallpapers.js';
+import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, msToNextDay, todayIndex } from './wallpapers.js';
 import { healthError, healthSource, appHealth } from './health/config.js';
 
 let _config = null;
@@ -18,10 +19,13 @@ let _config = null;
 // Watch config file for changes and invalidate cache
 const configPath = process.env.CONFIG_PATH || 'config.yml';
 try {
-	watchFile(configPath, { interval: 2000 }, () => {
+	const watcher = watchFile(configPath, { interval: 2000 }, () => {
 		console.log('[holm] Config file changed, reloading on next request');
 		_config = null;
 	});
+	// The server's own listeners keep the process alive; the watcher must not.
+	// Unref'd, it still fires while anything runs, and a test process exits.
+	watcher.unref?.();
 } catch { /* file may not exist yet */ }
 
 // Fails closed: a missing, unreadable or invalid config throws, so Holm
@@ -55,7 +59,7 @@ function loadConfig() {
 
 function getDefaults() {
 	return {
-		branding: { name: 'Holm', short_name: 'holm', description: 'Self-hosted dashboard', logo: null, favicon: null, font: { family: 'JetBrains Mono', url: null }, theme_color: '#09090b', accent_color: '#f5b942', show_footer: true },
+		branding: { name: 'Holm', short_name: 'holm', description: 'Self-hosted dashboard', logo: null, favicon: null, font: { family: null, url: null }, theme_color: '#09090b', accent_color: '#f5b942', show_footer: true },
 		auth: { enabled: false, oidc: {}, password_change_url: null, registration: { enabled: false, url: null } },
 		apps: [],
 		customization: { enabled: false },
@@ -129,6 +133,11 @@ export function getChangelogConfig(user) {
 	return sectionsFor(getConfig(), user).changelog;
 }
 
+/** Whether this user sees the update notice (update_check). */
+export function canSeeUpdate(user) {
+	return canSeeSection(getConfig().update_check, user, true);
+}
+
 export function getTipsConfig() {
 	return getConfig().tips || { enabled: false };
 }
@@ -147,6 +156,14 @@ export function getIntegrationsConfig() {
 		return {};
 	}
 	return config.integrations || {};
+}
+
+// The operator's folder of integration files, relative to config.yml; null
+// when unset or while integrations are off.
+export function getIntegrationsDir() {
+	const config = getConfig();
+	if (!config.integrations_dir || config.database?.enabled === false) return null;
+	return resolve(dirname(resolve(configPath)), String(config.integrations_dir));
 }
 
 // Rendered once per file version: isomorphic-dompurify runs on jsdom, which
@@ -173,11 +190,16 @@ async function loadPrivacyHtml(privacy) {
 }
 
 // The picker needs only the switch and how many there are, never the source.
+// day and nextDayIn let an open dashboard move on to the next day's wallpaper.
 function clientWallpapers(config) {
 	const enabled = config.wallpapers?.enabled ?? false;
 	const w = config.wallpapers || {};
 	if (!enabled) return { enabled, count: 0, resized: false };
-	return { enabled, count: wallpaperCount(w), v: wallpaperVersion(w), resized: hasResizer(w) };
+	// builtin: the Unsplash set, whose photographer the page credits at its
+	// foot; today is the day's pick, so the page knows whose photo it shows.
+	const builtin = !w.path && !w.url;
+	const count = wallpaperCount(w);
+	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, today: builtin ? todayIndex(count) : undefined, day: serverDay(), nextDayIn: msToNextDay() };
 }
 
 // Returns a client-safe subset (no secrets).
@@ -220,6 +242,6 @@ export async function getClientConfig({ authenticated = true, user = null } = {}
 		version: APP_VERSION,
 		changelog: getChangelogConfig(user),
 		// GitHub is only asked for someone update_check lets see the notice.
-		update: canSeeSection(config.update_check, user, true) ? updateFor(APP_VERSION, latestRelease()) : null
+		update: canSeeUpdate(user) ? updateFor(APP_VERSION, latestRelease()) : null
 	};
 }

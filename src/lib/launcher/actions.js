@@ -30,8 +30,10 @@ export function buildActions({ wallpapers, onSettingsOpen }) {
 			id: `theme-${t}`, bang: 'theme', arg: t, argAlias: name.toLowerCase(), label: `Theme: ${name}`, keywords: [t, name.toLowerCase(), `${t} mode`], icon: ICONS.theme,
 			exec: () => prefs.update((p) => ({ ...p, theme: t }))
 		})),
-		...['colored', 'white', 'grayed'].map((s) => ({
-			id: `icon-${s}`, bang: 'icon', arg: s, label: `Icon style: ${s[0].toUpperCase()}${s.slice(1)}`, keywords: [`${s} icons`], icon: ICONS.icon,
+		// 'white' and 'grayed' are the stored values; Configure calls them
+		// Monochrome and Muted, so both work.
+		...[['colored', 'Colored'], ['white', 'Monochrome'], ['grayed', 'Muted']].map(([s, name]) => ({
+			id: `icon-${s}`, bang: 'icon', arg: s, argAlias: name.toLowerCase(), label: `Icon style: ${name}`, keywords: [`${s} icons`, `${name.toLowerCase()} icons`], icon: ICONS.icon,
 			exec: () => prefs.update((p) => ({ ...p, iconStyle: s }))
 		}))
 	];

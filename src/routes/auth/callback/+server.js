@@ -1,6 +1,6 @@
 import { redirect, error } from '@sveltejs/kit';
 import * as client from 'openid-client';
-import { getOIDCConfig } from '$lib/server/oidc.js';
+import { getOIDCConfig, forgetOIDCConfig, OIDC_REFRESH_MIN_SECONDS } from '$lib/server/oidc.js';
 import { signSession, SESSION_TTL_SECONDS } from '$lib/server/session.js';
 
 export async function GET({ url, cookies }) {
@@ -26,6 +26,13 @@ export async function GET({ url, cookies }) {
 		});
 	} catch (err) {
 		console.error('[OIDC] Token exchange failed:', err.message);
+		// The provider may have changed its settings (signing, keys, endpoints)
+		// since Holm looked them up, so the next login fetches them again.
+		if (forgetOIDCConfig()) {
+			console.error('[OIDC] Provider settings will be fetched again on the next login');
+		} else {
+			console.error(`[OIDC] Provider settings were fetched under ${OIDC_REFRESH_MIN_SECONDS}s ago; they will be fetched again on a failed login after that`);
+		}
 		console.error('[OIDC] Expected redirect_uri:', redirectUri);
 		console.error('[OIDC] Actual callback URL:', url.toString());
 		if (err.cause) console.error('[OIDC] Cause:', JSON.stringify(err.cause));

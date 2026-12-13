@@ -1,4 +1,4 @@
-// Seerr (formerly Jellyseerr / Overseerr) integration adapter.
+// Seerr (formerly Jellyseerr / Overseerr) integration.
 //
 // Surfaces:
 //   - searchProviders.requests — TMDB search via Seerr. A title that is on
@@ -10,7 +10,7 @@
 //
 // Auth is a Seerr session, never an admin API key, so requests, quotas and
 // approvals belong to the real user. Users who connected Jellyfin or Plex in
-// Holm never see a Seerr sign-in: `connectFromLinked` starts Seerr's
+// Holm never see a Seerr sign-in: `linked.connect` starts Seerr's
 // Jellyfin Quick Connect and approves the code with the user's own Jellyfin
 // token, or hands Seerr the user's Plex token. When the 30-day session
 // lapses, the same path renews it. Anyone else signs in with a code for the
@@ -39,53 +39,50 @@ const MEDIA_LABEL = { movie: 'Movie', tv: 'Show' };
 
 // TMDB poster paths look like "/abc123.jpg".
 const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/;
+const POSTER_FILE = /^[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/;
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields, image, HttpError }) => ({
+	contract: 1,
 	id: 'seerr',
 	name: 'Seerr',
 	icon: 'di:jellyseerr',
 	shortcut: 'sr',
 	description: 'Media requests — play what is there, request what is not',
+	auth: auth.cookie('session'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Seerr URL',
-			required: true,
-			placeholder: 'https://seerr.example.com',
-			help: 'Base URL of your Seerr server',
-			fromOperatorDefault: 'default_url'
-		},
+		fields.url('Seerr'),
 		// Filled in by sign-in, never typed.
 		{ key: 'session', type: 'secret', label: 'Session', required: true, hidden: true },
 		{ key: 'via', type: 'text', label: 'Signed in via', hidden: true },
 		{ key: 'userName', type: 'text', label: 'User', hidden: true }
 	],
 
-	linkedTo: ['jellyfin', 'plex'],
+	linked: {
+		to: ['jellyfin', 'plex'],
 
-	// Which of those can actually sign in here: the one Seerr runs on, or
-	// null when Seerr didn't say.
-	async linkedVia({ config, fetch }) {
-		const type = await serverType(stripTrailingSlash(config.url), fetch);
-		if (type == null) return null;
-		return type === SERVER.JELLYFIN ? ['jellyfin'] : type === SERVER.PLEX ? ['plex'] : [];
-	},
+		// Which of those can actually sign in here: the one Seerr runs on, or
+		// null when Seerr didn't say.
+		async via({ api, fetch }) {
+			const type = await serverType(api.base, fetch);
+			if (type == null) return null;
+			return type === SERVER.JELLYFIN ? ['jellyfin'] : type === SERVER.PLEX ? ['plex'] : [];
+		},
 
-	async connectFromLinked({ config, linked, fetch }) {
-		return (await sessionFromLinked(config, linked, fetch)) || null;
+		async connect({ api, config, linked, fetch }) {
+			return (await sessionFromLinked(api.base, config, linked, fetch)) || null;
+		}
 	},
 
 	signIn: {
-		// The route tries connectFromLinked first, so with Jellyfin or Plex
+		// The route tries linked.connect first, so with Jellyfin or Plex
 		// connected this signs in without showing a code.
 		label: 'Sign in',
 		help: 'Connecting Jellyfin or Plex in Holm signs you in to Seerr without a code. Otherwise, **Sign in** gives you a code for the app your Seerr uses.',
 
-		async start({ config, fetch }) {
-			const base = stripTrailingSlash(config.url);
+		async start({ api, fetch }) {
+			const base = api.base;
 			const type = await serverType(base, fetch);
 			if (type == null) return { error: 'That URL didn’t answer like a Seerr server' };
 			if (type === SERVER.PLEX) {
@@ -114,8 +111,8 @@ const adapter = {
 			};
 		},
 
-		async poll({ config, state, fetch }) {
-			const base = stripTrailingSlash(config.url);
+		async poll({ api, state, fetch }) {
+			const base = api.base;
 			if (state.kind === 'plex') {
 				const res = await fetch(`${PLEX_TV}/api/v2/pins/${encodeURIComponent(state.pinId)}`, { headers: plexHeaders(state.clientId) });
 				if (res.status === 404) return { status: 'error', error: 'The code expired — start again' };
@@ -139,12 +136,12 @@ const adapter = {
 		}
 	},
 
-	async test({ config, fetch }) {
+	async test({ api, config }) {
 		if (!config?.url || !config?.session) {
 			return { ok: false, message: 'Connect Jellyfin or Plex, or sign in with a code' };
 		}
 		try {
-			const res = await fetch(`${stripTrailingSlash(config.url)}/api/v1/auth/me`, { headers: sessionHeaders(config) });
+			const res = await api.fetch('/api/v1/auth/me', { accept: 'application/json' });
 			if (!res.ok) return { ok: false, message: 'Seerr session ended — sign in again' };
 			return { ok: true, message: `Signed in as ${displayName(await res.json()) || config.userName || 'Seerr user'}` };
 		} catch (err) {
@@ -157,21 +154,18 @@ const adapter = {
 			label: 'Seerr',
 			kind: 'media',
 			shelf: 'video',
-			mode: 'inline',
 			async query(ctx) {
-				const { config, query, limit } = ctx;
-				if (!config?.url || !config?.session) return { results: [] };
+				const { api, config, query, limit, proxyUrl } = ctx;
+				if (!config?.session) return { results: [] };
 				const trimmed = (query || '').trim();
 				if (!trimmed) return { results: [] };
 
-				const base = stripTrailingSlash(config.url);
+				const base = api.base;
 				// Seerr's OpenAPI validator rejects any reserved character in
 				// the query value, including `+` for a space, so URLSearchParams
 				// won't do. encodeURIComponent leaves !'()* alone; escape those too.
 				const res = await seerrFetch(ctx, `/api/v1/search?query=${strictEncode(trimmed)}&page=1`);
-				if (!res.ok) {
-					throw new Error(`Seerr search failed: ${res.status}`);
-				}
+				if (!res.ok) throw new HttpError(res);
 				const data = await res.json();
 				const perms = await permissions(ctx);
 				const items = (data?.results || []).filter(
@@ -195,9 +189,7 @@ const adapter = {
 							title: title || 'Untitled',
 							subtitle: [MEDIA_LABEL[r.mediaType], year].filter(Boolean).join(' · '),
 							// Proxied, so the browser only ever talks to Holm.
-							thumbnail: POSTER_PATH.test(r.posterPath || '')
-								? `/api/integrations/seerr/proxy/poster${r.posterPath}`
-								: undefined,
+							thumbnail: POSTER_PATH.test(r.posterPath || '') ? proxyUrl('poster', r.posterPath.slice(1)) : undefined,
 							href: playUrl || `${base}/${r.mediaType}/${r.id}`,
 							// A click opens the detail view; Play (or Request) are its buttons.
 							detail: { mediaType: r.mediaType, mediaId: r.id },
@@ -206,7 +198,6 @@ const adapter = {
 								? { key: 'request', label: 'Request', params: { mediaType: r.mediaType, mediaId: r.id } }
 								: undefined,
 							meta: {
-								kind: 'media',
 								status: STATUS_LABEL[status] || '',
 								requested,
 								// Which server Play opens, for the detail view's button.
@@ -216,7 +207,8 @@ const adapter = {
 								merge: true
 							}
 						};
-					})
+					}),
+					more: `${base}/search?${new URLSearchParams({ query: trimmed })}`
 				};
 			}
 		}
@@ -254,33 +246,31 @@ const adapter = {
 		const { mediaType, mediaId } = ctx.params || {};
 		if (!validTitle(mediaType, mediaId)) return null;
 		const res = await seerrFetch(ctx, `/api/v1/${mediaType}/${mediaId}`);
-		if (!res.ok) throw new Error(`Seerr returned ${res.status}`);
+		if (!res.ok) throw new HttpError(res);
 		const d = await res.json();
 		const movie = mediaType === 'movie';
 		const year = (movie ? d.releaseDate : d.firstAirDate)?.slice(0, 4);
 		const minutes = movie ? d.runtime : d.episodeRunTime?.[0];
 		const seasons = !movie && d.numberOfSeasons ? `${d.numberOfSeasons} season${d.numberOfSeasons === 1 ? '' : 's'}` : '';
+		const rating = d.voteAverage ? Math.round(d.voteAverage * 10) / 10 : 0;
 		return {
 			title: (movie ? d.title : d.name) || 'Untitled',
-			facts: [MEDIA_LABEL[mediaType], year, seasons, formatRuntime(minutes)].filter(Boolean),
-			rating: d.voteAverage ? Math.round(d.voteAverage * 10) / 10 : null,
-			genres: (d.genres || []).map((g) => g?.name).filter(Boolean).slice(0, 4),
+			facts: [MEDIA_LABEL[mediaType], year, seasons, formatRuntime(minutes), rating && { rating }].filter(Boolean),
+			chips: (d.genres || []).map((g) => g?.name).filter(Boolean).slice(0, 4),
 			tagline: d.tagline || '',
-			overview: d.overview || '',
+			text: d.overview || '',
 			cast: (d.credits?.cast || []).map((c) => c?.name).filter(Boolean).slice(0, 8),
-			thumbnail: POSTER_PATH.test(d.posterPath || '') ? `/api/integrations/seerr/proxy/poster${d.posterPath}` : undefined,
-			backdrop: POSTER_PATH.test(d.backdropPath || '') ? `/api/integrations/seerr/proxy/backdrop${d.backdropPath}` : undefined
+			thumbnail: POSTER_PATH.test(d.posterPath || '') ? ctx.proxyUrl('poster', d.posterPath.slice(1)) : undefined,
+			backdrop: POSTER_PATH.test(d.backdropPath || '') ? ctx.proxyUrl('backdrop', d.backdropPath.slice(1)) : undefined
 		};
 	},
 
 	proxy: {
 		// TMDB images, fetched server-side from a fixed host.
-		poster: tmdbImage('w185'),
-		backdrop: tmdbImage('w780')
-	},
-
-	widgets: {}
-};
+		poster: image({ match: POSTER_FILE, url: (file) => `https://image.tmdb.org/t/p/w185/${file}`, cacheControl: 'private, max-age=604800' }),
+		backdrop: image({ match: POSTER_FILE, url: (file) => `https://image.tmdb.org/t/p/w780/${file}`, cacheControl: 'private, max-age=604800' })
+	}
+});
 
 const JSON_HEADERS = { accept: 'application/json' };
 
@@ -292,27 +282,6 @@ function formatRuntime(minutes) {
 	if (!Number.isFinite(minutes) || minutes <= 0) return '';
 	const h = Math.floor(minutes / 60);
 	return h ? `${h}h ${minutes % 60}m` : `${minutes}m`;
-}
-
-function tmdbImage(size) {
-	return {
-		defaultCacheControl: 'private, max-age=604800',
-		async fetch({ params, fetch }) {
-			const path = '/' + (params.path?.[0] || '');
-			if (params.path?.length !== 1 || !POSTER_PATH.test(path)) {
-				return new Response('Invalid image path', { status: 400 });
-			}
-			return fetch(`https://image.tmdb.org/t/p/${size}${path}`, { method: 'GET' });
-		}
-	};
-}
-
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
-function sessionHeaders(config) {
-	return { ...JSON_HEADERS, cookie: config.session };
 }
 
 function plexHeaders(clientId) {
@@ -359,8 +328,7 @@ async function serverType(base, fetch) {
 
 // Signs in to Seerr as the user behind a linked Jellyfin or Plex connection.
 // Returns the config to store, or null when no linked account fits.
-async function sessionFromLinked(config, linked, fetch) {
-	const base = stripTrailingSlash(config.url);
+async function sessionFromLinked(base, config, linked, fetch) {
 	const type = await serverType(base, fetch);
 	let session = null;
 	let via = '';
@@ -372,7 +340,7 @@ async function sessionFromLinked(config, linked, fetch) {
 		if (!code || !secret) return null;
 		// The user's own Jellyfin token approves the code, as if they had
 		// typed it under Quick Connect themselves.
-		const ok = await fetch(`${stripTrailingSlash(jf.url)}/QuickConnect/Authorize?code=${encodeURIComponent(code)}`, {
+		const ok = await fetch(`${jf.url.replace(/\/+$/, '')}/QuickConnect/Authorize?code=${encodeURIComponent(code)}`, {
 			method: 'POST',
 			headers: jellyfinHeaders(jf)
 		});
@@ -416,24 +384,23 @@ async function authenticate(base, path, body, fetch) {
 // in through a linked Jellyfin or Plex account, signs in again, saves the new
 // session and retries once.
 async function seerrFetch(ctx, path, init = {}) {
-	const { config, fetch } = ctx;
-	const base = stripTrailingSlash(config.url);
-	const call = (cfg) => fetch(`${base}${path}`, { ...init, headers: { ...sessionHeaders(cfg), ...(init.headers || {}) } });
-	const res = await call(config);
+	const { api } = ctx;
+	const call = () => api.fetch(path, { accept: 'application/json', ...init });
+	const res = await call();
 	if (res.status !== 401 && res.status !== 403) return res;
 	// A 403 is also "not allowed"; only renew when the session itself is gone.
-	const me = await fetch(`${base}/api/v1/auth/me`, { headers: sessionHeaders(config) });
+	const me = await api.fetch('/api/v1/auth/me', { accept: 'application/json' });
 	if (me.ok) return res;
 	// Also for a code sign-in: Jellyfin or Plex may have been connected since.
-	let renewed = await renewOnce(config, ctx.linked, fetch);
+	let renewed = await renewOnce(api.base, ctx.config, ctx.linked, ctx.fetch);
 	if (!renewed || renewed.error) throw new Error('Seerr session ended — sign in again in Settings → Integrations');
 	// A code sign-in stays its own connection, not linked to the app that
 	// renewed it, so disconnecting that app leaves it alone.
-	if (config.via === 'seerr') renewed = { ...renewed, via: 'seerr' };
+	if (ctx.config.via === 'seerr') renewed = { ...renewed, via: 'seerr' };
 	await ctx.saveConfig?.(renewed);
-	// Later calls in this request use the new session, not the lapsed one.
+	// Later calls in this request (and `api`) use the new session, not the lapsed one.
 	ctx.config = renewed;
-	return call(renewed);
+	return call();
 }
 
 // While a session is expired every keystroke's search would renew it, each
@@ -441,10 +408,10 @@ async function seerrFetch(ctx, path, init = {}) {
 // share one renewal instead.
 const renewing = new Map();
 
-function renewOnce(config, linked, fetch) {
+function renewOnce(base, config, linked, fetch) {
 	let p = renewing.get(config.session);
 	if (!p) {
-		p = sessionFromLinked(config, linked, fetch).finally(() => renewing.delete(config.session));
+		p = sessionFromLinked(base, config, linked, fetch).finally(() => renewing.delete(config.session));
 		renewing.set(config.session, p);
 	}
 	return p;
@@ -464,4 +431,3 @@ function strictEncode(value) {
 	);
 }
 
-export default adapter;

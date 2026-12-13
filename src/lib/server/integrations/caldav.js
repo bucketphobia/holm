@@ -1,4 +1,4 @@
-// CalDAV calendar integration adapter (RFC 4791): Nextcloud, Radicale, Baïkal,
+// CalDAV calendar integration (RFC 4791): Nextcloud, Radicale, Baïkal,
 // Fastmail, iCloud and anything else that speaks CalDAV with a password.
 //
 // Surfaces:
@@ -7,6 +7,10 @@
 //                              page, through `reminders` and GET /api/reminders
 //   - widgets.upcoming       — the next event under the clock, the week ahead in
 //                              its menu, through `upcoming` and GET /api/upcoming
+//
+// No `auth` and no `ctx.api`: every account has its own server and password,
+// and DAV follows absolute URLs and redirects the server hands back, each
+// checked against the account's origin (see dav() and allowedUrl()).
 
 import { createHash } from 'node:crypto';
 import { alarmTimes, onlyLink, parseEvents, parseTime, validZone } from './ical.js';
@@ -27,8 +31,9 @@ const COLORS = [
 ];
 const DEFAULT_COLOR = 'blue';
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ fields }) => ({
+	contract: 1,
 	id: 'caldav',
 	name: 'Calendar',
 	icon: '/api/icon/lucide/calendar',
@@ -38,30 +43,15 @@ const adapter = {
 	multiAccount: true,
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'CalDAV URL',
-			required: true,
+		fields.url('CalDAV', {
 			placeholder: 'https://cloud.example.com/remote.php/dav',
-			help: 'The server address your calendar app uses. Holm finds every calendar under it; a single calendar’s URL works too.',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'username',
-			type: 'text',
-			label: 'Username',
-			required: true,
-			placeholder: 'your-username'
-		},
-		{
-			key: 'password',
-			type: 'secret',
-			label: 'App password',
-			required: true,
+			help: 'The server address your calendar app uses. Holm finds every calendar under it; a single calendar’s URL works too.'
+		}),
+		fields.text('username', 'Username', { placeholder: 'your-username' }),
+		fields.secret('password', 'App password', {
 			trim: false,
 			help: 'Create an app password in your calendar server’s security settings rather than using your main password. Holm only reads your calendars.'
-		},
+		}),
 		{
 			key: 'color',
 			type: 'color',
@@ -97,7 +87,7 @@ const adapter = {
 	searchProviders: {
 		events: {
 			label: 'Events',
-			mode: 'inline',
+			kind: 'event',
 			async query({ config, query, limit, fetch, timeZone }) {
 				const term = (query || '').trim();
 				if (!term || !config?.url) return { results: [] };
@@ -116,7 +106,7 @@ const adapter = {
 							title: e.summary || 'Untitled event',
 							subtitle: [formatWhen(e, timeZone), e.location].filter(Boolean).join(' · '),
 							...(href ? { href } : { detail: detailParams(e, timeZone) }),
-							meta: { kind: 'event', color: colorOf(e.account) }
+							meta: { color: colorOf(e.account) }
 						};
 					})
 				};
@@ -146,13 +136,18 @@ const adapter = {
 		const server = serverName(config);
 		return {
 			title: e.summary || 'Untitled event',
+			day: dayTile(start, timeZone),
+			// When and where, under the title beside the day tile: the day with
+			// the time under it, the place, and where the calendar lives (a
+			// calendar's own name, "Stalwart Calendar (you@…)", says little).
 			// A location that is only the call link shows as the button instead.
-			facts: [formatWhen(when, timeZone), onlyLink(e.location, e.call) ? '' : e.location].filter(Boolean),
-			// Where the calendar lives, as a chip: a calendar's own name
-			// ("Stalwart Calendar (you@…)") says little.
-			genres: server ? [server] : [],
-			overview: e.description,
-			link: e.call ? { label: 'Join call', href: e.call } : null
+			fields: [
+				{ label: 'When', ...whenRow(when, timeZone) },
+				{ label: 'Place', value: onlyLink(e.location, e.call) ? '' : e.location || '' },
+				{ label: 'Calendar', value: server || '' }
+			].filter((f) => f.value),
+			text: e.description,
+			call: e.call || null
 		};
 	},
 
@@ -222,7 +217,7 @@ const adapter = {
 				color: colorOf(e.account)
 			}));
 	}
-};
+});
 
 // ── Accounts ──────────────────────────────────────────────────────
 
@@ -429,6 +424,39 @@ function formatWhen(e, timeZone = 'UTC') {
 	return `${day(e.start)} ${time(e.start)} – ${day(e.end)} ${time(e.end)}`;
 }
 
+// An event's When row: the day, and the time with how long it runs under
+// it. "Fri, Dec 11" over "10:00 AM – 11:00 AM", "1 h".
+function whenRow(e, timeZone = 'UTC') {
+	const day = (t) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(t);
+	if (e.allDay) {
+		const last = e.end ? e.end - 1 : e.start;
+		const days = Math.round((last - e.start) / DAY) + 1;
+		return day(e.start) === day(last) ? { value: day(e.start), note: 'All day' } : { value: `${day(e.start)} – ${day(last)}`, note: ['All day', `${days} days`] };
+	}
+	const time = (t) => new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(t);
+	if (!e.end || e.end === e.start) return { value: day(e.start), note: time(e.start) };
+	const value = day(e.start) === day(e.end) ? day(e.start) : `${day(e.start)} – ${day(e.end)}`;
+	return { value, note: [`${time(e.start)} – ${time(e.end)}`, duration(e.end - e.start)] };
+}
+
+// The detail view's day tile: "Dec" over "9", "Tue" under, in the event's time zone.
+function dayTile(start, timeZone = 'UTC') {
+	const part = (opt) => new Intl.DateTimeFormat('en-US', { timeZone, ...opt }).format(start);
+	return { month: part({ month: 'short' }), date: part({ day: 'numeric' }), weekday: part({ weekday: 'short' }) };
+}
+
+// 15 min, 1 h, 1 h 30 min; whole days past a day.
+function duration(ms) {
+	const min = Math.round(ms / 60000);
+	if (min >= 24 * 60) {
+		const days = Math.round(min / (24 * 60));
+		return days === 1 ? '1 day' : `${days} days`;
+	}
+	const h = Math.floor(min / 60);
+	const m = min % 60;
+	return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+
 // ── Discovery ─────────────────────────────────────────────────────
 //
 // The configured URL → its user's principal → the principal's calendar home
@@ -630,4 +658,3 @@ function escapeXml(s) {
 	return s.replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]);
 }
 
-export default adapter;

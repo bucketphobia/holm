@@ -27,7 +27,7 @@ export async function GET({ cookies, url, fetch }) {
 		const conn = byId.get(adapter.id);
 		return {
 			...adapterToClient(adapter, { icon, name: operator?.name, tip: operator?.tip, shortcut: operator?.shortcut }),
-			linkedTo: adapter.linkedTo ? await linkedVia(adapter, operator, withDeadline(fetch, 3000)) : null,
+			linkedTo: adapter.linked ? await linkedVia(adapter, operator, withDeadline(fetch, 3000)) : null,
 			operatorDefaults: pickOperatorDefaults(adapter, operator),
 			availableSurfaces,
 			userState: {

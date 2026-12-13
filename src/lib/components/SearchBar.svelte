@@ -6,16 +6,18 @@
 	import { prefs } from '$lib/stores/prefs.js';
 	import { resolveIcon } from '$lib/apps.js';
 	import SearchResults from './SearchResults.svelte';
+	import AppIcon from './AppIcon.svelte';
 	import { isMac } from './Keys.svelte';
 	import { bestScore } from '$lib/launcher/match.js';
 	import { buildActions, matchBang } from '$lib/launcher/actions.js';
-	import { arrangeProviderSections, topHit } from '$lib/launcher/sections.js';
+	import { arrangeProviderSections, arrangePlainSearch, capSection, sectionKind, selectionStops, showsAsTile, stepAlong, topHit, topHitItem } from '$lib/launcher/sections.js';
 	import { providersFor } from '$lib/launcher/scope.js';
+	import { resultType, BUTTONS, SEARCH_OPTIONS } from '$lib/integrations/resultTypes.js';
 	import { cycleHints } from '$lib/launcher/typedHints.js';
 	import { recordOpen, frecencyScores } from '$lib/launcher/frecency.js';
 	import { instantAnswer, isCalculation } from '$lib/launcher/instant.js';
 	import { searchOnFocus } from '$lib/searchOnFocus.js';
-	import { oneAtATime, progressOf, setTask } from '$lib/checklist.js';
+	import { htmlProgressOf, oneAtATime, progressOf, setHtmlTask, setTask } from '$lib/checklist.js';
 	import { searchTransparency, searchGlassLevel, searchHints } from '$lib/searchLook.js';
 
 	const siteConfig = getContext('config');
@@ -73,7 +75,7 @@
 	// ── Provider model — unified search ───────────────────────────
 	// There is no provider switcher. The form's submit target is the
 	// configured web search (Enter key fires it in a new tab). Every
-	// connected integration that exposes inline-mode search providers
+	// connected integration that exposes search providers
 	// runs automatically on every keystroke; results land in the dropdown
 	// below the bar. With the user's `surfaces.search` toggle off, an app
 	// sits out plain search but still answers its own `!` scope.
@@ -87,22 +89,15 @@
 			if (!it.userState?.connected) continue;
 			if (!(it.availableSurfaces || []).includes('search')) continue;
 			for (const [key, prov] of Object.entries(it.searchProviders || {})) {
-				if (prov.mode !== 'inline') continue;
 				out.push({
+					// The section's own options (SEARCH_OPTIONS), then what Holm knows of it.
+					...Object.fromEntries(SEARCH_OPTIONS.filter((o) => o in prov).map((o) => [o, prov[o]])),
 					providerId: `${it.id}:${key}`,
 					integrationId: it.id,
 					integrationName: it.name,
 					integrationIcon: it.icon,
 					providerKey: key,
-					label: prov.label,
-					kind: prov.kind,
-					layout: prov.layout,
-					shelf: prov.shelf,
-					scoped: prov.scoped,
-					plainOnly: prov.plainOnly,
 					searchOff: it.userState?.surfaces?.search === false,
-					filters: prov.filters,
-					delay: prov.delay,
 					// Navidrome's player widget: songs play in Holm instead of opening.
 					player: it.userState?.surfaces?.widgets === true && (it.availableSurfaces || []).includes('widgets'),
 					// The Calendar's CalDAV URL is no page to browse; its web address is.
@@ -164,6 +159,18 @@
 	const activeIntegration = $derived(
 		activeScope ? $integrationsStore.integrations.find((it) => it.id === activeScope) : null
 	);
+	// The chip names the app, with its icon, as its rows do. Invidious is the
+	// one exception: what it shows is YouTube.
+	const scopeName = $derived(activeIntegration?.id === 'invidious' ? 'YouTube' : activeIntegration?.name);
+
+	// A "More for …" line whose results were opened in place (Photos). A new
+	// query closes them again.
+	let shownLines = $state(new Set());
+	$effect(() => {
+		query;
+		activeScope;
+		shownLines = new Set();
+	});
 
 	// ── Quick-action registry ───────────────────────────────────
 	const ACTIONS = buildActions({ wallpapers: siteConfig?.wallpapers?.enabled ? siteConfig.wallpapers.count || 0 : 0, onSettingsOpen: () => onSettingsOpen() });
@@ -247,15 +254,16 @@
 			[provider.providerId]: { ...(providerResults[provider.providerId] || {}), loading: true, error: '' }
 		};
 		try {
+			// One past the 24 a scope shows, so a 25th says there are more ("More in …").
 			const res = await fetch('/api/search', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ provider: provider.providerId, query: q, limit: 24, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(filter ? { filter: filter.params } : {}) }),
+				body: JSON.stringify({ provider: provider.providerId, query: q, limit: 25, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(filter ? { filter: filter.params } : {}) }),
 				signal
 			});
 			if (!res.ok) {
 				const err = await res.json().catch(() => ({}));
-				throw new Error(err.error || `HTTP ${res.status}`);
+				throw Object.assign(new Error(err.error || `HTTP ${res.status}`), { rejected: !!err.rejected });
 			}
 			const data = await res.json();
 			if (lastDispatched !== key) return; // a newer query has overtaken us
@@ -275,7 +283,8 @@
 				[provider.providerId]: {
 					results: [],
 					loading: false,
-					error: err.message || 'Search failed'
+					error: err.message || 'Search failed',
+					rejected: !!err.rejected
 				}
 			};
 		}
@@ -417,10 +426,12 @@
 		actionState = { ...actionState, [key]: { ok: res.ok, message: res.message } };
 	}
 
-	// The poster's button: Request, then a disabled Requested once it's in
-	// (or when Seerr already has a request for the title).
+	// A result's action button: its label, then disabled with the action's
+	// own message once it's done (Seerr: Request, then Requested), or
+	// Requested when Seerr already has a request for the title.
 	function resultAction(key, p, r) {
-		if (actionState[key]?.ok || r.meta?.requested) return { label: 'Requested', done: true };
+		if (actionState[key]?.ok) return { label: actionState[key].message, done: true };
+		if (r.meta?.requested) return { label: 'Requested', done: true };
 		if (!r.action) return null;
 		return {
 			label: r.action.label,
@@ -429,9 +440,9 @@
 		};
 	}
 
+	// Playing keeps the results, or the detail view, open.
 	function playTrack(track) {
 		startTrack(track);
-		finish();
 	}
 
 	// An album or playlist: fetch its tracks, then play from the first. The
@@ -446,7 +457,6 @@
 			delete cleared[key];
 			actionState = cleared;
 			playQueue(r.meta.queue.type, tracks);
-			finish();
 		} catch (err) {
 			actionState = { ...actionState, [key]: { ok: false, message: err.message || 'Couldn’t play this' } };
 		}
@@ -460,21 +470,27 @@
 		return null;
 	}
 
-	function resultActions(key, p, r) {
-		// With the player widget on, a song, album or playlist plays in the
-		// corner player and opening it in its app moves to second.
-		const player = playerAction(key, p, r);
-		const play = player ? [{ label: 'Play', run: player.run }] : [];
-		const links = r.href ? linkActions(key, r.href, true, play.length ? `Open in ${p.integrationName}` : r.openLabel || 'Open', false) : [];
-		const extra = resultAction(key, p, r);
-		const all = [...play, ...(extra?.run ? [...links, extra] : links)];
-		return r.detail ? [{ label: 'Show details', run: () => openDetail(key, p, r) }, ...all] : all;
-	}
+	// A result's buttons, in BUTTONS order: the three links, and the ones
+	// it brings itself. With the player widget
+	// on, a song, album or playlist plays in the corner player and opening it
+	// in its app moves to second; a tag or list searches inside it first.
+	// "Open in …" names the app as the dashboard does, the name the
+	// breadcrumb shows, not the product's.
+	const openIn = (p, r) => (r.openLabel?.startsWith('Open in ') ? `Open in ${p.integrationName}` : r.openLabel);
 
-	// A tag or list: Enter searches inside it, ⌘↵ opens it in its app.
-	function filterActions(key, p, r) {
-		const inside = { label: `Search in ${r.filter.label}`, run: () => drillIn(p, r) };
-		return [inside, ...(r.href ? linkActions(key, r.href, true, `Open in ${p.integrationName}`, false) : [])];
+	function resultActions(key, p, r) {
+		const player = playerAction(key, p, r);
+		const appLabel = player || r.filter ? `Open in ${p.integrationName}` : openIn(p, r) || 'Open';
+		const [open, other, copy] = r.href ? linkActions(key, r.href, true, appLabel, false) : [];
+		const extra = resultAction(key, p, r);
+		const own = {
+			details: r.detail && { label: 'Show details', run: () => openDetail(key, p, r) },
+			play: player && { label: 'Play', run: player.run },
+			'search-inside': r.filter && { label: `Search in ${r.filter.label}`, run: () => drillIn(p, r) },
+			action: extra?.run && extra
+		};
+		const links = { open, 'open-other-tab': other, 'copy-link': copy };
+		return BUTTONS.map((b) => own[b] || links[b]).filter(Boolean);
 	}
 
 	function drillIn(p, r) {
@@ -505,11 +521,12 @@
 		detailView = null;
 	}
 
-	// A checklist box in the detail view (a memo's): saved through the
-	// integration's action, then shown ticked, with the done counts on the
-	// facts and on the result row following. `taskStates` holds, by box,
+	// A checklist box in the detail view (a memo's or a Vikunja task's): saved
+	// through the integration's action, then shown ticked, with the done counts
+	// on the facts and on the result row following. `taskStates` holds, by box,
 	// 'saving' or the error with what to retry. Saves go one at a time: each
-	// rewrites the whole memo from a fresh read, so two at once would lose one.
+	// rewrites the whole memo or task from a fresh read, so two at once would
+	// lose one.
 	const nextSave = oneAtATime();
 	async function checkTask(index, checked, text) {
 		const view = detailView;
@@ -532,36 +549,110 @@
 			setState({ error: res.message, checked, text });
 			return;
 		}
-		const markdown = setTask(detailView.data.markdown, index, checked) ?? detailView.data.markdown;
-		const progress = progressOf(markdown);
+		const { markdown, html } = detailView.data;
+		const body = markdown != null
+			? { markdown: setTask(markdown, index, checked) ?? markdown }
+			: { html: setHtmlTask(html, index, checked) ?? html };
+		const progress = body.markdown != null ? progressOf(body.markdown) : htmlProgressOf(body.html);
 		const facts = (detailView.data.facts || []).map((f) => (progress && /^\d+ of \d+ done$/.test(f) ? `${progress.done} of ${progress.total} done` : f));
 		if (detailView.r.meta) detailView.r.meta.progress = progress;
-		detailView = { ...detailView, data: { ...detailView.data, markdown, facts } };
+		detailView = { ...detailView, data: { ...detailView.data, ...body, facts } };
 		setState(null);
+	}
+
+	// Download in the detail view (a Paperless, Papra or Immich file). A HEAD
+	// asks Holm first, so a key the app refuses shows the integration's own
+	// line in place of the button instead of saving an error as the file.
+	async function downloadFile() {
+		const view = detailView;
+		const file = view?.data?.download;
+		if (!file || view.downloading) return;
+		const seq = detailSeq;
+		detailView = { ...view, downloading: true, downloadError: '' };
+		const res = await fetch(file.href, { method: 'HEAD' }).catch(() => null);
+		if (seq !== detailSeq) return;
+		let downloadError = '';
+		if (!res) downloadError = 'Can’t reach Holm. Check your connection.';
+		else if (res.status === 403 && file.refused) downloadError = file.refused;
+		else if (!res.ok) downloadError = `Couldn’t download this (${res.status}).`;
+		else {
+			const a = document.createElement('a');
+			a.href = file.href;
+			a.download = file.name || '';
+			a.click();
+		}
+		detailView = { ...detailView, downloading: false, downloadError };
+	}
+
+	// A detail view's switch (an article's Star or Read): saved through the
+	// integration's action, then shown in its new state; a refusal shows as
+	// the view's error line and leaves it as it was.
+	async function flipToggle(t) {
+		const view = detailView;
+		if (!view || view.togglesBusy?.[t.key]) return;
+		const seq = detailSeq;
+		const on = !t.on;
+		detailView = { ...view, toggleError: '', togglesBusy: { ...view.togglesBusy, [t.key]: true } };
+		const res = await integrationsStore
+			.runAction(view.p.integrationId, t.key, { ...t.params, on })
+			.catch(() => ({ ok: false, message: 'Can’t reach Holm. Check your connection.' }));
+		if (seq !== detailSeq) return;
+		const toggles = res.ok ? detailView.data.toggles.map((x) => (x.key === t.key ? { ...x, on } : x)) : detailView.data.toggles;
+		detailView = {
+			...detailView,
+			data: { ...detailView.data, toggles },
+			toggleError: res.ok ? '' : res.message,
+			togglesBusy: { ...detailView.togglesBusy, [t.key]: false }
+		};
 	}
 
 	// "Play on Jellyfin": Seerr says which server it plays from; a Jellyfin or
 	// Plex result plays on itself. The button wears the accent, like the poster ▶.
 	function openOn(p, r) {
-		if (r.openLabel !== 'Play') return { label: r.openLabel || 'Open' };
+		if (r.openLabel !== 'Play') return { label: openIn(p, r) || 'Open' };
 		const on = r.meta?.merge ? r.meta.playOn : p.integrationName;
 		return { label: on ? `Play on ${on}` : 'Play' };
 	}
 
+	function detailCrumb(p, r) {
+		const it = $integrationsStore.integrations.find((i) => i.id === p.integrationId);
+		const icon = resolveIcon(it?.icon || p.integrationIcon);
+		// The flat mark, whatever the icon style; the colour one if there's none.
+		// After the app, what the item is, not the section it was found in.
+		const type = r.meta?.type || resultType(r.meta?.kind || p.kind).name || p.label;
+		return { app: p.integrationName, section: type, icon: icon.mono || icon.colored, fallback: icon.colored };
+	}
+
+	const detailPlayer = $derived(detailView && playerAction(detailView.key, detailView.p, detailView.r));
 	const detail = $derived(detailView && {
 		...detailView,
 		title: detailView.data?.title || detailView.r.title,
 		thumbnail: detailView.data?.thumbnail || detailView.r.thumbnail,
-		badge: (actionState[detailView.key]?.ok === false && actionState[detailView.key].message) || '',
+		// The breadcrumb: the app's icon and name, then the item's type ("Plane / Work item").
+		crumb: detailCrumb(detailView.p, detailView.r),
+		badge: detailView.toggleError || (actionState[detailView.key]?.ok === false && actionState[detailView.key].message) || '',
 		request: resultAction(detailView.key, detailView.p, detailView.r),
-		open: detailView.r.href
-			? { ...openOn(detailView.p, detailView.r), run: () => openUrl(detailView.r.href, true) }
+		// An album or playlist plays in the corner player, first, and Enter
+		// plays it; a song in its list plays the rest after it.
+		play: detailPlayer && { label: 'Play', run: detailPlayer.run },
+		playFrom: detailPlayer && detailView.data?.tracks?.length
+			? (i) => playQueue(detailView.r.meta.queue.type, detailView.data.tracks, i)
 			: null,
-		// A link the details bring (an event's video call). The label names
-		// the host, since anyone who sends an invite picks the link.
-		link: detailView.data?.link?.href && /^https:\/\//.test(detailView.data.link.href)
-			? { label: `${detailView.data.link.label || 'Open'} · ${new URL(detailView.data.link.href).host}`, run: () => openUrl(detailView.data.link.href, true) }
-			: null
+		open: detailView.r.href
+			? { ...(detailPlayer ? { label: `Open in ${detailView.p.integrationName}` } : openOn(detailView.p, detailView.r)), run: () => openUrl(detailView.r.href, true) }
+			: null,
+		// An event's video call. The label names the host, since anyone who
+		// sends an invite picks the link.
+		call: detailView.data?.call && /^https:\/\//.test(detailView.data.call)
+			? { label: `Join call · ${new URL(detailView.data.call).host}`, run: () => openUrl(detailView.data.call, true) }
+			: null,
+		// Only ever this integration's own proxy, on Holm.
+		download: detailView.data?.download?.href?.startsWith(`/api/integrations/${detailView.p.integrationId}/proxy/`)
+			? { label: detailView.data.download.label || 'Download', busy: !!detailView.downloading, error: detailView.downloadError || '', run: downloadFile }
+			: null,
+		toggles: (detailView.data?.toggles || []).map((t) => ({ ...t, busy: !!detailView.togglesBusy?.[t.key], run: () => flipToggle(t) })),
+		// A view that failed to load asks again.
+		retry: () => openDetail(detailView.key, detailView.p, detailView.r)
 	});
 
 	function appItem(app) {
@@ -573,7 +664,7 @@
 			title: app.name,
 			subtitle: app.subtitle || host,
 			appIcon: app.icon ?? null,
-			accessory: 'App',
+			tags: app.tags,
 			url: app.url,
 			actions: linkActions(key, app.url, openAppsInNewTab)
 		};
@@ -585,7 +676,6 @@
 			title: a.label,
 			subtitle: a.bang ? `!${a.bang}${a.arg ? ' ' + a.arg : ''}` : '',
 			svg: a.icon,
-			accessory: 'Command',
 			actions: [{ label: 'Run command', run: () => runAction(a) }]
 		};
 	}
@@ -594,6 +684,42 @@
 	$effect(() => {
 		if (inlineOpen) frecency = frecencyScores();
 	});
+
+	// One "More for …" line (arrangePlainSearch): how many results it stands
+	// for and why they were cut.
+	function lineItem(l, q) {
+		const it = $integrationsStore.integrations.find((i) => i.id === l.integrationId);
+		const name = l.reason === 'apart' ? it?.name : l.section.label || it?.name;
+		const key = `line:${l.section.id}`;
+		const scope = { label: `Search ${name}`, run: () => { activeScope = l.integrationId; inputEl?.focus(); } };
+		const n = l.count;
+		const line = {
+			apart: { title: `${n} more in ${name} with the words apart` },
+			none: { title: `Search ${name} for “${q}”`, accessory: n === 1 ? '1 video, without it in the title' : `${n} videos, none with it in the title` },
+			more: { title: n === 1 ? '1 more article' : `${n} more articles` },
+			text: { title: n === 1 ? '1 article mentions it in the text' : `${n} articles mention it in the text` },
+			show: { title: `Look for “${q}” in ${name}`, accessory: 'Enter shows them here' }
+		}[l.reason];
+		// The line gives way to the photos, and the first one is selected.
+		const show = {
+			label: 'Show them here',
+			run: async () => {
+				shownLines = new Set([...shownLines, l.section.id]);
+				await tick();
+				const first = sections.find((s) => s.id === l.section.id)?.items[0];
+				if (first) { selectedKey = first.key; userMoved = true; }
+			}
+		};
+		return {
+			key,
+			...line,
+			subtitle: it?.shortcut ? `!${it.shortcut}` : '',
+			appIcon: it?.icon ? resolveIcon(it.icon) : null,
+			appName: name,
+			iconStyle: $prefs.iconStyle || 'colored',
+			actions: l.reason === 'show' ? [show, scope] : [scope]
+		};
+	}
 
 	const sections = $derived.by(() => {
 		const q = (query || '').trim();
@@ -731,40 +857,72 @@
 			const results = (data.results || [])
 				.filter((r) => r.meta?.merge || !merged.has(r.meta?.tmdb))
 				.map(fromMediaServer);
-			const kind = results[0]?.meta?.kind || p.kind || 'other';
-			const layout = p.layout || (kind === 'photo' ? 'grid' : kind === 'media' ? 'poster' : 'list');
-			// Songs sit three to a row: with a "More" card, five leave it room on
-			// the second row instead of a row of its own.
+			const kind = sectionKind(p.kind, results[0]?.meta?.kind);
+			const layout = resultType(kind).layout;
 			// The provider's own results page for this query, else the app itself.
 			const moreUrl = data.more || p.searchUrl;
-			const more = moreUrl && results.length > (layout === 'grid' ? 6 : layout === 'poster' ? 8 : 6);
-			const max = layout === 'grid' ? 6 : layout === 'poster' ? 8 : layout === 'tracks' && more ? 5 : 6;
+			// Scoped to the app, it shows everything it sent, up to 24, wrapped
+			// into rows.
+			const limit = activeScope ? 24 : layout === 'poster' ? 8 : 6;
+			const more = moreUrl && results.length > limit;
+			// Songs sit three to a row: with a "More" card, one fewer leaves it
+			// room on the last row instead of a row of its own.
+			const max = layout === 'tracks' && more ? limit - 1 : limit;
+			// resolveIcon always returns an object: an app without an icon has no `colored`.
+			const resolved = resolveIcon(p.integrationIcon);
+			const icon = resolved.colored ? resolved : null;
+			const shortcut = $integrationsStore.integrations.find((i) => i.id === p.integrationId)?.shortcut;
 			return {
 				id: `p-${p.providerId}`,
 				integrationId: p.integrationId,
+				appName: p.integrationName,
 				shelf: p.shelf,
 				label: p.label,
+				// A sideways row's label and a failed app's line start with its icon.
+				icon,
+				iconStyle: $prefs.iconStyle || 'colored',
+				wrap: !!activeScope,
 				layout,
 				kind,
 				loading: !!data.loading && (q.length >= 3 || !!activeFilter),
-				// Videos hold their row with three grey tiles until the first ones land.
-				skeleton: layout === 'video' && !!data.loading && (q.length >= 3 || !!activeFilter) && !results.length,
+				// Videos hold their row with three grey tiles until the first ones
+				// land. A list app gets three grey rows only when the search is
+				// scoped to it: across every app they stacked up, then shrank away.
+				skeleton: (layout === 'video' || (layout === 'list' && !!activeScope)) && !!data.loading && (q.length >= 3 || !!activeFilter) && !results.length,
 				error: data.error || '',
-				items: [...results.slice(0, max).map((r) => {
+				// A rejected key opens the app's card in Configure.
+				configure: data.error && data.rejected ? () => { inlineOpen = false; onSettingsOpen(p.integrationId); } : null,
+				// Every result it sent: the plain search filters them before they're
+				// capped at `max` (capSection), with `moreItems` after the cut.
+				max,
+				items: results.map((r) => {
 					const key = `r:${p.providerId}:${r.id}`;
+					const type = resultType(r.meta?.kind || kind);
+					// A row starts with its app's icon and ends with what it is. A
+					// glyph that shows a state (an issue closed, a PR merged) stays,
+					// and so does the kind's glyph for an app without an icon. A
+					// picture with a preview is a tile above the rows, with the
+					// app's mark on it.
+					const tile = showsAsTile(layout, r.meta?.kind || kind, r.thumbnail);
+					const appRow = layout === 'list' && !type.states && !tile;
 					return {
 						key,
+						integrationId: p.integrationId,
 						url: r.href,
 						title: r.title,
 						subtitle: r.subtitle,
-						thumbnail: r.thumbnail,
+						thumbnail: appRow ? undefined : r.thumbnail,
 						duration: r.meta?.duration,
 						info: r.meta?.info,
 						kind: r.meta?.kind,
+						status: r.meta?.status,
 						color: r.meta?.color,
-						// A failed action reports here; success shows on the chip. The
-						// play mark already says "Available", so that badge is dropped.
+						// An action reports here: failures on every row, and on plain
+						// list rows (which have no chip) the whole story — what ran,
+						// and whether it landed. The play mark already says
+						// "Available", so that badge is dropped.
 						badge: (actionState[key]?.ok === false && actionState[key].message)
+							|| (layout !== 'poster' && (actionState[key]?.busy || actionState[key]?.ok === true) && actionState[key].message ? actionState[key].message : '')
 							|| (r.openLabel === 'Play' && r.meta?.status === 'Available' ? '' : r.meta?.status) || '',
 						// A movie or show the user has: the play mark on the art
 						// plays it, while a click elsewhere opens its details.
@@ -774,38 +932,81 @@
 						request: resultAction(key, p, r),
 						showDetail: r.detail ? () => openDetail(key, p, r) : null,
 						tmdb: r.meta?.tmdb,
-						source: layout === 'poster' ? sourceOf(p, r) : null,
+						source: layout === 'poster' || tile ? sourceOf(p, r) : null,
+						tile,
 						tags: r.tags,
 						progress: r.meta?.progress,
-						accessory: layout === 'list' ? p.integrationName : '',
-						actions: r.filter ? filterActions(key, p, r) : resultActions(key, p, r)
+						appIcon: appRow && icon ? icon : undefined,
+						appName: p.integrationName,
+						rowIcon: icon,
+						iconStyle: $prefs.iconStyle || 'colored',
+						accessory: layout === 'list' ? type.name || p.integrationName : '',
+						actions: resultActions(key, p, r)
 					};
-				}), ...(results.length > max && moreUrl ? [{
+				}),
+				// The last tile when its pictures don't fit one row: the rest in
+				// a search of the app alone.
+				tilesMore: {
+					key: `tiles:${p.providerId}`,
+					title: `More in ${p.label}`,
+					subtitle: shortcut ? `!${shortcut} ${q}` : '',
+					more: true,
+					tile: true,
+					actions: [{ label: `Search ${p.integrationName}`, run: () => { activeScope = p.integrationId; inputEl?.focus(); } }]
+				},
+				moreItems: moreUrl ? [{
 					key: `more:${p.providerId}`,
 					title: `More in ${p.integrationName}`,
 					more: true,
 					url: moreUrl,
 					svg: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
 					actions: linkActions(`more:${p.providerId}`, moreUrl, true)
-				}] : [])]
+				}] : []
 			};
 		});
-		const arranged = arrangeProviderSections(provSections);
-		// A result titled just what was typed goes above everything but the
-		// answer, unless an app already matches that well.
+		// A scope that shows nothing says why, under its first section's label.
+		if (activeScope && provSections.length) {
+			const name = activeIntegration?.name || provSections[0].label;
+			const states = scopedProviders.map((p) => providerResults[p.providerId] || {});
+			if (q.length < MIN_REMOTE_QUERY_LENGTH && !activeFilter) {
+				provSections[0] = { ...provSections[0], note: `Type ${MIN_REMOTE_QUERY_LENGTH} letters to search ${name}.` };
+			} else if (states.every((d) => d.results && !d.loading && !d.error && !d.results.length)) {
+				provSections[0] = { ...provSections[0], note: q ? `Nothing in ${name} for “${q}”.` : `Nothing in ${name}.` };
+			}
+		}
+		// Two sections with one heading (Papra's and Paperless's Documents)
+		// name their app, so they don't read as a mistake.
+		const labels = provSections.map((s) => s.label);
+		const named = provSections.map((s) => (labels.indexOf(s.label) !== labels.lastIndexOf(s.label) ? { ...s, label: `${s.appName} · ${s.label}` } : s));
+		// Across every app, the user's own results lead and the rest stay small:
+		// what's cut becomes a line under "More for …", and an app that failed a
+		// line at the very bottom. Scoped to one app, it shows in full.
+		const plain = activeScope ? { sections: arrangeProviderSections(named), lines: [], failed: [], loading: named.some((s) => s.loading) } : arrangePlainSearch(q, named, shownLines);
+		const arranged = plain.sections;
+		// The top hit goes above everything but the answer, unless an app
+		// already matches that well.
 		const hit = !activeScope && !out.some((s) => s.id === 'apps' && s.items.some((i) => bestScore(q, i.title) >= 85)) && topHit(q, arranged);
 		if (hit) {
 			const at = out[0]?.id === 'answer' ? 1 : 0;
-			out.splice(at, 0, { id: 'top', label: 'Top hit', layout: 'list', items: [{ ...hit.item, key: `top:${hit.item.key}`, accessory: hit.item.accessory || hit.section.label }] });
+			out.splice(at, 0, { id: 'top', label: 'Top hit', layout: 'list', items: [topHitItem(hit)] });
 		}
-		// The top hit leaves its own section, so ↓ doesn't visit it twice.
-		out.push(...(hit ? arranged.map((s) => (s === hit.section ? { ...s, items: s.items.filter((i) => i !== hit.item) } : s)) : arranged));
+		const foundElsewhere = out.some((s) => s.items.length);
+		// The top hit leaves its own section, so ↓ doesn't visit it twice, and
+		// then each section is cut to its size.
+		out.push(...arranged.map((s) => capSection(hit && s === hit.section ? { ...s, items: s.items.filter((i) => i !== hit.item) } : s)));
+		// An app still searching with nothing yet has no section of its own: an
+		// empty one keeps the progress bar up and "Nothing … matches" away.
+		if (plain.loading && !arranged.some((s) => s.loading)) out.push({ id: 'loading', label: '', items: [], loading: true });
+		if (!activeScope && provSections.length && q.length >= MIN_REMOTE_QUERY_LENGTH && !foundElsewhere && !plain.loading && !arranged.some((s) => s.items.length)) {
+			out.push({ id: 'nothing', label: '', note: `Nothing in your apps matches “${q}”.`, items: [] });
+		}
 
-		// Fallback: the web search, always last. One row only; each app's
-		// results are already above, and its !shortcut still scopes to it.
-		// The icon is grey so it doesn't pull the eye from the results.
+		// "More for …": a line for each app the plain search kept small (Enter
+		// searches that app alone; on Photos it shows them here), then the web
+		// search, always last. The web icon is grey so it doesn't pull the eye
+		// from the results.
 		if (q) {
-			const fb = [];
+			const fb = plain.lines.map((l) => lineItem(l, q));
 			if (searchConfig?.url) {
 				const param = searchConfig.param || 'q';
 				const url = `${searchConfig.url}${searchConfig.url.includes('?') ? '&' : '?'}${param}=${encodeURIComponent(q)}`;
@@ -820,13 +1021,38 @@
 					actions: linkActions('web', url, true)
 				});
 			}
-			if (fb.length) out.push({ id: 'fallbacks', label: 'Use “' + (q.length > 24 ? q.slice(0, 24) + '…' : q) + '” with…', items: fb });
+			if (fb.length) out.push({ id: 'fallbacks', label: 'More for “' + (q.length > 24 ? q.slice(0, 24) + '…' : q) + '”', items: fb });
 		}
+		if (plain.failed.length) out.push({ id: 'failed', label: '', items: [], failed: plain.failed });
 		return out;
 	});
 
 	const flatItems = $derived(sections.flatMap((s) => s.items));
 	let selectedKey = $state(null);
+
+	// The detail view's buttons have shortcuts, caught here before the
+	// browser's own (⌘D bookmarks, ⌘S saves the page, ⌘⇧R reloads).
+	const detailKeys = $derived.by(() => {
+		if (!detail) return [];
+		const keys = [];
+		if (detail.download && !detail.download.error) keys.push({ hint: '⌘ D', run: detail.download.run });
+		for (const t of detail.toggles) {
+			const hint = { star: '⌘ S', read: '⌘ ⇧ R' }[t.key];
+			if (hint) keys.push({ hint, run: t.run });
+		}
+		return keys;
+	});
+	// ⌘ on a Mac, Ctrl elsewhere: a Mac's Ctrl+D deletes forward in the box.
+	function detailShortcut(e) {
+		if (!(isMac ? e.metaKey : e.ctrlKey)) return false;
+		const k = [e.shiftKey && '⇧', e.key.toUpperCase()].filter(Boolean).join(' ');
+		const hit = detailKeys.find((x) => x.hint === `⌘ ${k}`);
+		if (!hit) return false;
+		e.preventDefault();
+		if (!e.repeat) hit.run();
+		return true;
+	}
+
 	let panelOpen = $state(false);
 	let panelIndex = $state(0);
 	let resultsEl = $state();
@@ -846,11 +1072,12 @@
 		untrack(closeDetail);
 	});
 
+	// A row of picture tiles is one stop, entered at its first tile.
 	function moveSelection(delta) {
-		const keys = flatItems.map((i) => i.key);
-		if (!keys.length) return;
-		const i = keys.indexOf(selectedKey);
-		selectedKey = keys[(i + delta + keys.length) % keys.length];
+		const stops = selectionStops(sections);
+		if (!stops.length) return;
+		const i = stops.findIndex((s) => s.includes(selectedKey));
+		selectedKey = stops[(i + delta + stops.length) % stops.length][0];
 		userMoved = true;
 	}
 
@@ -928,6 +1155,13 @@
 				inlineOpen = true;
 				return;
 			}
+			// Esc and ↑ ↓ act on the detail view also after a click in it took
+			// focus from the box (the video's scrubber).
+			if (detailView && document.activeElement !== inputEl && containerEl?.contains(document.activeElement) && ['Escape', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+				inputEl?.focus({ preventScroll: true });
+				handleInputKeydown(e);
+				return;
+			}
 			if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
 				e.preventDefault();
 				inputEl?.focus();
@@ -993,6 +1227,7 @@
 
 	function handleInputKeydown(e) {
 		if (resultsEl?.panelKey(e)) return;
+		if (detailShortcut(e)) return;
 
 		// Escape steps back one level: action panel, query, filter, scope, then close.
 		if (e.key === 'Escape') {
@@ -1013,9 +1248,20 @@
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
 			inlineOpen = true;
-			if (detailView) { closeDetail(); return; }
+			if (detailView) { resultsEl?.scrollDetail(e.key === 'ArrowDown' ? 1 : -1); return; }
 			moveSelection(e.key === 'ArrowDown' ? 1 : -1);
 			return;
+		}
+		// On a row of picture tiles, ←→ move along it, once the caret is at the
+		// end of the query, so they still move through the text.
+		if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !detailView && !e.shiftKey && inputEl?.selectionStart === query.length) {
+			const next = stepAlong(sections, selectedKey, e.key === 'ArrowRight' ? 1 : -1);
+			if (next) {
+				e.preventDefault();
+				selectedKey = next;
+				userMoved = true;
+				return;
+			}
 		}
 		// → opens the selected title's details (once the caret is at the end of
 		// the query, so it still moves through the text), ← goes back.
@@ -1063,11 +1309,11 @@
 				query = '';
 				return;
 			}
-			// In the detail view Enter opens the title. Requesting only ever
-			// happens on a click of the Request button.
+			// In the detail view Enter plays or opens the title. Requesting
+			// only ever happens on a click of the Request button.
 			if (detail) {
 				e.preventDefault();
-				if (!e.repeat) detail.open?.run();
+				if (!e.repeat) (detail.play || detail.open)?.run();
 				return;
 			}
 			const item = flatItems.find((i) => i.key === selectedKey);
@@ -1155,8 +1401,8 @@
 		<svg class="text-content-dim shrink-0 w-4 h-4 md:w-5 md:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
 
 		{#if activeIntegration}
-			<span class="scope-chip flex items-center gap-1 shrink-0 ml-2 text-[0.7rem] font-mono px-2 py-1 rounded-lg border">
-				{activeIntegration.name}{#if activeFilter}<span class="text-content-dim" aria-hidden="true">›</span>{activeFilter.label}{/if}
+			<span class="scope-chip flex items-center gap-1 shrink-0 ml-2 text-xs font-mono px-2 py-1 rounded-lg border">
+				{#if activeIntegration.icon}<AppIcon icon={resolveIcon(activeIntegration.icon)} name={scopeName} size="w-3.5 h-3.5" iconStyle={$prefs.iconStyle || 'colored'} />{/if}{scopeName}{#if activeFilter}<span class="text-content-dim" aria-hidden="true">›</span>{activeFilter.label}{/if}
 				<button
 					type="button"
 					class="scope-chip-clear bg-transparent border-none cursor-pointer leading-none p-0 ml-0.5"
@@ -1191,7 +1437,7 @@
 		{#if query}
 			<button type="button" class="clear-btn text-sm md:text-base bg-transparent border-none cursor-pointer px-1" aria-label="Clear search" onclick={() => { query = ''; inputEl?.focus(); }}>&times;</button>
 		{:else}
-			<kbd class="hero-search-kbd hidden md:inline-flex items-center gap-0.5 text-[0.7rem] py-1 px-2 rounded border font-mono shrink-0">{#if macKeys}<svg class="kbd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Command"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z"/></svg>{:else}Ctrl&nbsp;{/if}K</kbd>
+			<kbd class="hero-search-kbd hidden md:inline-flex items-center gap-0.5 text-xs font-medium py-1 px-2 rounded-sm border font-mono shrink-0">{#if macKeys}<svg class="kbd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Command"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z"/></svg>{:else}Ctrl&nbsp;{/if}K</kbd>
 		{/if}
 		<!-- One thin line while an app is still searching, so "still looking"
 		     and "found nothing" don't look the same. -->
@@ -1209,6 +1455,7 @@
 			{emptyText}
 			{detail}
 			ondetailclose={() => { closeDetail(); inputEl?.focus(); }}
+			onclose={() => { closeDetail(); finish(); }}
 			ontaskcheck={checkTask}
 			onselect={(k) => { selectedKey = k; userMoved = true; }}
 			onrun={runItem}

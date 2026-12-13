@@ -1,13 +1,16 @@
-// Thingport integration adapter.
+// Thingport integration.
 //
 // Surfaces:
 //   - searchProviders.models      — 3D models, ranked by Thingport's own search
 //   - searchProviders.collections — collections of models, from the same search; only under !tp
 //   - searchProviders.tags        — tags with their model counts, from the same search; only under !tp
+//   - details                     — a model: its picture, tags, rows and description
 //
 // All three providers read one GET /api/search response: holm queries each
 // provider separately, so they share the in-flight request instead of
 // searching three times. A read-only API token is all a search needs.
+
+import { formatSize } from './files.js';
 
 // holm shows six rows per section; one more says whether "More in Thingport"
 // has anything to add. `limit` covers models and collections; Thingport
@@ -21,66 +24,44 @@ const SHARED_SEARCH_TTL_MS = 5000;
 // fetches these, so a crafted URL can't reach the rest of the API.
 const IMAGE_PATH = /^(plate\/[A-Za-z0-9_-]+\/thumb\.jpg|preview-image\/[A-Za-z0-9_-]+\/file\.jpg)$/;
 
+// A model's id, as Thingport makes them.
+const MODEL_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 const searches = new Map(); // `${base}\n${token}\n${query}` → { promise, expiresAt }
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields }) => ({
+	contract: 1,
 	id: 'thingport',
 	name: 'Thingport',
-	icon: 'di:thingport',
 	shortcut: 'tp',
 	description: '3D model library — search models, collections and tags',
+	auth: auth.bearer('token'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Thingport URL',
-			required: true,
-			placeholder: 'https://thingport.example.com',
-			help: 'Base URL of your Thingport server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'token',
-			type: 'secret',
-			label: 'API Token',
-			required: true,
+		fields.url('Thingport'),
+		fields.secret('token', 'API Token', {
 			help: '1. Click your **avatar** (top right) → **Profile**\n2. Next to **API token**, click **Generate**\n3. Copy the token — it is only shown once',
-			helpUrl: { baseKey: 'url', path: '/profile', label: 'Open Thingport profile' }
-		}
+			helpUrl: { path: '/profile', label: 'Open Thingport profile' }
+		})
 	],
 
-	async test({ config, fetch }) {
-		if (!config?.url || !config?.token) {
-			return { ok: false, message: 'URL and API token are required' };
-		}
-		const base = stripTrailingSlash(config.url);
-		try {
-			const res = await fetch(`${base}/api/dashboard/summary`, {
-				method: 'GET',
-				headers: authHeaders(config)
-			});
-			if (!res.ok) {
-				if (res.status === 401 || res.status === 403) {
-					return { ok: false, message: 'Token rejected — generate a new one under Profile → API token' };
-				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
-			}
-			const data = await res.json();
+	test: {
+		path: '/api/dashboard/summary',
+		rejected: 'Token rejected — generate a new one under Profile → API token',
+		ok: (data) => {
 			const count = data?.model_count ?? 0;
-			return { ok: true, message: `Connected — ${count} model${count !== 1 ? 's' : ''} in library` };
-		} catch (err) {
-			return { ok: false, message: `Connection failed: ${err.message}` };
+			return `Connected — ${count} model${count !== 1 ? 's' : ''} in library`;
 		}
 	},
 
 	searchProviders: {
 		models: {
 			label: 'Models',
-			mode: 'inline',
-			async query({ config, query, fetch }) {
-				const found = await search(config, query, fetch);
+			kind: 'model',
+			async query(ctx) {
+				const { query } = ctx;
+				const found = await search(ctx);
 				if (!found) return { results: [] };
 				const { base, data } = found;
 				return {
@@ -90,7 +71,8 @@ const adapter = {
 						subtitle: model.category_name || '',
 						thumbnail: thumbnailUrl(model),
 						href: `${base}/models/${encodeURIComponent(model.id)}`,
-						meta: { kind: 'model' }
+						openLabel: 'Open in Thingport',
+						...(MODEL_ID.test(String(model.id)) ? { detail: { id: String(model.id) } } : {})
 					})),
 					more: moreUrl(base, query)
 				};
@@ -98,10 +80,11 @@ const adapter = {
 		},
 		collections: {
 			label: 'Collections',
-			mode: 'inline',
-			scoped: true,
-			async query({ config, query, fetch }) {
-				const found = await search(config, query, fetch);
+			kind: 'collection',
+			only: 'scoped',
+			async query(ctx) {
+				const { query } = ctx;
+				const found = await search(ctx);
 				if (!found) return { results: [] };
 				const { base, data } = found;
 				return {
@@ -109,8 +92,7 @@ const adapter = {
 						id: String(collection.id),
 						title: collection.name || 'Untitled collection',
 						subtitle: modelCount(collection.item_count),
-						href: `${base}/models/collections/${encodeURIComponent(collection.id)}`,
-						meta: { kind: 'collection' }
+						href: `${base}/models/collections/${encodeURIComponent(collection.id)}`
 					})),
 					more: moreUrl(base, query)
 				};
@@ -118,10 +100,10 @@ const adapter = {
 		},
 		tags: {
 			label: 'Tags',
-			mode: 'inline',
-			scoped: true,
-			async query({ config, query, fetch }) {
-				const found = await search(config, query, fetch);
+			kind: 'tag',
+			only: 'scoped',
+			async query(ctx) {
+				const found = await search(ctx);
 				if (!found) return { results: [] };
 				const { base, data } = found;
 				return {
@@ -129,50 +111,70 @@ const adapter = {
 						id: t.tag,
 						title: t.tag,
 						subtitle: modelCount(t.count),
-						href: `${base}/models/tags/${encodeURIComponent(t.tag)}`,
-						meta: { kind: 'tag' }
+						href: `${base}/models/tags/${encodeURIComponent(t.tag)}`
 					}))
 				};
 			}
 		}
 	},
 
-	proxy: {
-		image: {
-			defaultCacheControl: 'private, max-age=3600',
-			async fetch({ config, params, fetch }) {
-				const path = (params.path || []).join('/');
-				if (!IMAGE_PATH.test(path)) return new Response('Invalid image path', { status: 400 });
-				return fetch(`${stripTrailingSlash(config.url)}/api/${path}`, {
-					method: 'GET',
-					headers: authHeaders(config)
-				});
-			}
-		}
+	/**
+	 * A model (`{ id }`): its first gallery picture whole, else its cover;
+	 * tags; who made it, its category, licence, files and prints as rows; and
+	 * its Markdown description. Thingport counts this as a view of the model,
+	 * as it does a visit to its page.
+	 */
+	async details({ api, params }) {
+		if (!MODEL_ID.test(params?.id || '')) return null;
+		const m = await api.get(`/api/print/${params.id}`);
+		if (!m?.id) return null;
+		const plates = m.plates?.length || 0;
+		const files = [plates && `${plates} plate${plates === 1 ? '' : 's'}`, m.supporting_file_count && `${m.supporting_file_count} other file${m.supporting_file_count === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+		const source = /^https?:\/\//.test(m.source_url || '') ? m.source_url : '';
+		return {
+			title: m.title || m.name || 'Untitled model',
+			photo: thumbnailUrl({ preview_images: m.preview_images }, 'file') || thumbnailUrl(m),
+			facts: [source && { text: m.source_provider ? `From ${m.source_provider}` : 'Source', href: source }].filter(Boolean),
+			chips: (m.tags || []).filter(Boolean).map((text) => ({ text })),
+			fields: [
+				(m.author?.name || m.creator) && { label: 'By', value: m.author?.name || m.creator },
+				m.category_name && { label: 'Category', value: m.category_name },
+				m.license?.name && { label: 'Licence', value: m.license.short || m.license.name, title: m.license.name },
+				files && { label: 'Files', value: files, ...(formatSize(m.total_size) ? { note: formatSize(m.total_size) } : {}) },
+				m.print_count > 0 && { label: 'Printed', value: `${m.print_count} time${m.print_count === 1 ? '' : 's'}` },
+				m.created_at && { label: 'Added', at: m.created_at }
+			].filter(Boolean),
+			// Pictures in the description live behind Thingport's login: left out.
+			markdown: (m.notes || '').replace(/!\[[^\]]*\]\((?!https?:)[^)]*\)/g, '').trim() || undefined
+		};
 	},
 
-	widgets: {}
-};
+	proxy: {
+		// Hand-written, not `image`: the id is a path of several segments.
+		image: {
+			cacheControl: 'private, max-age=3600',
+			async fetch({ api, params }) {
+				const path = (params.path || []).join('/');
+				if (!IMAGE_PATH.test(path)) return new Response('Invalid image path', { status: 400 });
+				return api.fetch(`/api/${path}`);
+			}
+		}
+	}
+});
 
 /** One GET /api/search per query, shared by all providers. Null for a blank query. */
-async function search(config, query, fetch) {
+async function search({ api, config, query }) {
 	if (!config?.url || !config?.token) return null;
 	const trimmed = (query || '').trim();
 	if (!trimmed) return null;
-	const base = stripTrailingSlash(config.url);
+	const base = api.base;
 
 	const now = Date.now();
 	for (const [key, entry] of searches) if (entry.expiresAt <= now) searches.delete(key);
 	const key = `${base}\n${config.token}\n${trimmed}`;
 	let entry = searches.get(key);
 	if (!entry) {
-		const params = new URLSearchParams({ q: trimmed, limit: String(FETCH_LIMIT) });
-		const promise = fetch(`${base}/api/search?${params}`, { method: 'GET', headers: authHeaders(config) }).then(
-			async (res) => {
-				if (!res.ok) throw new Error(`Thingport search failed: ${res.status}`);
-				return res.json();
-			}
-		);
+		const promise = api.get('/api/search', { query: { q: trimmed, limit: FETCH_LIMIT } });
 		entry = { promise, expiresAt: now + SHARED_SEARCH_TTL_MS };
 		searches.set(key, entry);
 		// A failure isn't worth sharing: the next keystroke should try again.
@@ -193,24 +195,13 @@ function modelCount(n) {
 
 // Thingport's list rows use the first plate's render, falling back to the
 // first gallery image. Both come as `/plate/…?v=…` paths; the `v` stays on so
-// the browser refetches a re-rendered thumbnail.
-function thumbnailUrl(model) {
-	const raw = model.thumb_url || model.preview_images?.[0]?.url;
+// the browser refetches a re-rendered thumbnail. Written out rather than
+// `proxyUrl`, which encodes the id as one segment.
+// `'file'` asks for the first gallery image whole, for the detail view.
+function thumbnailUrl(model, size) {
+	const raw = size === 'file' ? model.preview_images?.[0]?.url : model.thumb_url || model.preview_images?.[0]?.url;
 	if (!raw) return undefined;
 	const [path, search] = raw.replace(/^\/+/, '').split('?');
 	if (!IMAGE_PATH.test(path)) return undefined;
 	return `/api/integrations/thingport/proxy/image/${path}${search ? `?${search}` : ''}`;
 }
-
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
-function authHeaders(config) {
-	return {
-		Authorization: `Bearer ${config.token}`,
-		accept: 'application/json'
-	};
-}
-
-export default adapter;

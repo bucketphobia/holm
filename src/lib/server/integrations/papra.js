@@ -1,124 +1,115 @@
-// Papra integration adapter.
+// Papra integration.
 //
 // Surfaces:
 //   - searchProviders.documents — searches documents by name and content
+//   - details — a document's file-type icon beside its facts and tags, with
+//     Download; the file itself is never shown in Holm
+//   - proxy.file — the document itself, as Download saves it
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+import { fileType, formatSize, withoutExtension } from './files.js';
+
+// Papra organization IDs look like org_ followed by lowercase letters and digits.
+const ORG_ID = /^org_[a-z0-9]+$/;
+// Document IDs likewise, with doc_.
+const DOC_ID = /^doc_[a-z0-9]+$/;
+
+function formatDate(iso) {
+	const d = iso ? new Date(iso) : null;
+	if (!d || Number.isNaN(d.getTime())) return '';
+	return d.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ auth, fields, download }) => ({
+	contract: 1,
 	id: 'papra',
 	name: 'Papra',
-	icon: 'di:papra',
 	shortcut: 'papra',
 	description: 'Document management with full-text search',
+	auth: auth.bearer('token'),
 
 	configSchema: [
-		{
-			key: 'url',
-			type: 'url',
-			label: 'Papra URL',
-			required: true,
-			placeholder: 'https://papra.example.com',
-			help: 'Base URL of your Papra server',
-			fromOperatorDefault: 'default_url'
-		},
-		{
-			key: 'token',
-			type: 'secret',
-			label: 'API Token',
-			required: true,
+		fields.url('Papra'),
+		fields.secret('token', 'API Token', {
 			help: '1. Open **your User Account → API Keys**\n2. Click **Create API Key** and select only read permissions\n3. Click **Create API Key** and copy the value',
-			helpUrl: { baseKey: 'url', path: '/api-keys', label: 'Open Papra settings' }
-		},
-		{
-			key: 'organization',
-			type: 'text',
-			label: 'Organization ID',
-			required: true,
-			help: '1. In Papra URL copy the **org_ value**'
-		}
+			helpUrl: { path: '/api-keys', label: 'Open Papra settings' }
+		}),
+		fields.text('organization', 'Organization ID', { help: '1. In Papra URL copy the **org_ value**' })
 	],
 
-	async test({ config, fetch }) {
-		if (!config?.url || !config?.token || !config?.organization) {
-			return { ok: false, message: 'URL, token, and organization are required' };
-		}
-		if (!ORG_ID.test(config.organization)) {
-			return { ok: false, message: 'Organization ID should look like org_… (copy it from the Papra URL)' };
-		}
-		const base = stripTrailingSlash(config.url);
-		try {
-			const res = await fetch(`${base}/api/organizations/${encodeURIComponent(config.organization)}/documents/statistics`, {
-				method: 'GET',
-				headers: authHeaders(config)
-			});
-			if (!res.ok) {
-				if (res.status === 401 || res.status === 403) {
-					return { ok: false, message: 'Token rejected — check that it is a valid API token' };
-				}
-				return { ok: false, message: `Server returned ${res.status} ${res.statusText}` };
-			}
-			const data = await res.json();
+	test: {
+		path: '/api/organizations/{organization}/documents/statistics',
+		check: (config) => (ORG_ID.test(config.organization) ? null : 'Organization ID should look like org_… (copy it from the Papra URL)'),
+		rejected: 'Token rejected — check that it is a valid API token',
+		ok: (data) => {
 			const count = data?.organizationStats?.documentsCount ?? 0;
-			return { ok: true, message: `Connected — ${count} document${count !== 1 ? 's' : ''} in library` };
-		} catch (err) {
-			return { ok: false, message: `Connection failed: ${err.message}` };
+			return `Connected — ${count} document${count !== 1 ? 's' : ''} in library`;
 		}
 	},
 
 	searchProviders: {
 		documents: {
 			label: 'Documents',
-			mode: 'inline',
-			async query({ config, query, limit, fetch }) {
-				if (!config?.url || !config?.token || !ORG_ID.test(config?.organization || '')) return { results: [] };
+			kind: 'document',
+			async query({ api, config, query, limit }) {
 				const trimmed = (query || '').trim();
-				if (!trimmed) return { results: [] };
-
-				const base = stripTrailingSlash(config.url);
-				const params = new URLSearchParams({
-					pageIndex: '0',
-					pageSize: String(Math.min(limit || 10, 25)),
-					searchQuery: trimmed
-				});
+				if (!trimmed || !ORG_ID.test(config.organization || '')) return { results: [] };
 				const org = encodeURIComponent(config.organization);
-				const res = await fetch(`${base}/api/organizations/${org}/documents?${params}`, {
-					method: 'GET',
-					headers: authHeaders(config)
+				const data = await api.get(`/api/organizations/${org}/documents`, {
+					query: { pageIndex: 0, pageSize: Math.min(limit || 10, 25), searchQuery: trimmed }
 				});
-				if (!res.ok) {
-					throw new Error(`Papra search failed: ${res.status}`);
-				}
-				const data = await res.json();
-				const items = data?.documents || [];
 				return {
-					results: items.map((doc) => ({
+					results: (data?.documents || []).map((doc) => ({
 						id: String(doc.id),
 						title: doc.name || `Document #${doc.id}`,
-						subtitle: '',
-						thumbnail: '',
-						href: `${base}/organizations/${org}/documents/${encodeURIComponent(doc.id)}`,
-						meta: { kind: 'document' }
-					}))
+						// The date on the document, else when it was added.
+						subtitle: formatDate(doc.documentDate) || formatDate(doc.createdAt),
+						href: `${api.base}/organizations/${org}/documents/${encodeURIComponent(doc.id)}`,
+						openLabel: 'Open in Papra',
+						// Opens in the viewer, with Open and Download in its pane.
+						...(DOC_ID.test(doc.id || '') ? { detail: { id: doc.id } } : {})
+					})),
+					more: `${api.base}/organizations/${org}/documents?${new URLSearchParams({ query: trimmed })}`
 				};
 			}
 		}
 	},
 
-	widgets: {}
-};
+	/**
+	 * A document: its date and when it was added, its type and size, its tags
+	 * in their colours and its notes. Neither the file nor the text Papra read
+	 * from it shows, since a document may be private. Papra has no pages or
+	 * correspondent.
+	 */
+	async details({ api, config, proxyUrl, params }) {
+		const id = params?.id;
+		if (!DOC_ID.test(id || '') || !ORG_ID.test(config.organization || '')) return null;
+		const { document: doc } = await api.get(`/api/organizations/${config.organization}/documents/${id}`);
+		return {
+			title: withoutExtension(doc?.name) || `Document ${id}`,
+			// The rows: the dates, then the file's type with its size under it.
+			fields: [
+				{ label: 'Dated', at: String(doc?.documentDate || '').slice(0, 10) },
+				{ label: 'Added', at: doc?.createdAt || '' },
+				{ role: 'file', label: 'File', value: fileType(doc?.mimeType, doc?.name), ...(doc?.originalSize ? { note: formatSize(doc.originalSize) } : {}) }
+			].filter((f) => f.value || f.at),
+			chips: (doc?.tags || []).filter((tag) => tag?.name).map((tag) => ({ text: tag.name, color: safeColor(tag.color) })),
+			markdown: doc?.notes || undefined,
+			download: { href: proxyUrl('file', id), name: doc?.name || undefined }
+		};
+	},
 
-// Papra organization IDs look like org_ followed by lowercase letters and digits.
-const ORG_ID = /^org_[a-z0-9]+$/;
+	proxy: {
+		// Papra sends every file as octet-stream, named, as an attachment.
+		file: download({ match: DOC_ID, path: filePath })
+	}
+});
 
-function stripTrailingSlash(url) {
-	return url.endsWith('/') ? url.slice(0, -1) : url;
+function filePath(id, query, config) {
+	return `/api/organizations/${encodeURIComponent(config.organization || '')}/documents/${id}/file`;
 }
 
-function authHeaders(config) {
-	return {
-		Authorization: `Bearer ${config.token}`,
-		accept: 'application/json'
-	};
+// Tag colours are hex; anything else isn't put in a style attribute.
+function safeColor(c) {
+	return /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : null;
 }
-
-export default adapter;

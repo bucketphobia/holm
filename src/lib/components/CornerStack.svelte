@@ -1,6 +1,6 @@
 <script>
 	// The bottom-right corner, shared by the small cards that come and go
-	// (calendar reminders, the player). Each renders its cards in here, in
+	// (calendar reminders). Each renders its cards in here, in
 	// flow, so they stack on their own: a new card pushes the ones above it
 	// up instead of covering them. The last child sits nearest the corner.
 	let { children } = $props();
@@ -23,8 +23,16 @@
 		pointer-events: none;
 	}
 	.corner-stack > :global(*) { pointer-events: auto; }
-	/* Phones: the account button is in the bottom-right corner, so sit just above it. */
+	/* Phones: clear of the footer's two lines (the wallpaper credit over brand and Edit). */
 	@media (max-width: 767px) {
 		.corner-stack { right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
+	}
+	/* Below 1024px the 300px player in the middle reaches the corner, so
+	   while it plays the cards sit on top of it: its 48px plus an 8px gap. */
+	@media (max-width: 1023px) {
+		:global(body:has(.mini-player)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 56px); }
+	}
+	@media (max-width: 767px) {
+		:global(body:has(.mini-player)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
 	}
 </style>

@@ -9,7 +9,8 @@ import { validZone } from '$lib/server/integrations/ical.js';
 // integration that has the `hook` function and its widgets switched on (the
 // Calendar), in the browser's time zone, and merge the lists. The page asks
 // every few minutes; a short per-user cache keeps several open tabs from each
-// crawling the calendars.
+// crawling the calendars. `failed` names the integrations that couldn't be
+// reached; a list missing one isn't cached, so the next ask tries it again.
 
 const CACHE_MS = 4 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 20000;
@@ -34,8 +35,9 @@ export async function widgetFeed(hook, { cookies, url, fetch }, sortKey) {
 	const cache = caches.get(hook);
 	const key = `${user.username}\n${timeZone}\n${sources.map((s) => `${s.adapter.id}@${s.conn.updatedAt}`).join(',')}`;
 	const hit = cache.get(key);
-	if (hit && Date.now() - hit.at < CACHE_MS) return json({ [hook]: hit.items });
+	if (hit && Date.now() - hit.at < CACHE_MS) return json({ [hook]: hit.items, failed: [] });
 
+	const failed = [];
 	const lists = await Promise.all(
 		sources.map(({ adapter, conn }) =>
 			adapter[hook]({ config: conn.config, fetch: withDeadline(fetch, UPSTREAM_TIMEOUT_MS), timeZone })
@@ -43,12 +45,13 @@ export async function widgetFeed(hook, { cookies, url, fetch }, sortKey) {
 				.then((list) => list.map((item) => ({ ...item, integrationId: adapter.id })))
 				.catch((err) => {
 					console.error(`[${hook}] ${adapter.id}:`, err?.message || err);
+					failed.push(adapter.name);
 					return [];
 				})
 		)
 	);
 	const items = lists.flat().sort((a, b) => a[sortKey] - b[sortKey]);
 	for (const [k, v] of cache) if (Date.now() - v.at >= CACHE_MS) cache.delete(k);
-	cache.set(key, { at: Date.now(), items });
-	return json({ [hook]: items });
+	if (!failed.length) cache.set(key, { at: Date.now(), items });
+	return json({ [hook]: items, failed });
 }

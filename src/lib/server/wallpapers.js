@@ -1,7 +1,7 @@
 // Where wallpapers come from, set by config.yml's wallpapers: block.
 //
-// - Neither path nor url: DistroTube's set on GitLab, resized through
-//   wsrv.nl, as Holm has always done.
+// - Neither path nor url: the built-in set of Unsplash photos in
+//   $lib/wallpaperSet.js, resized through wsrv.nl.
 // - path: a mounted folder. Every jpg/png/webp/avif in it, sorted by name.
 // - url: a pattern with {id}, numbered from start for count images, {id}
 //   zero-padded to pad digits.
@@ -19,9 +19,15 @@ import { isAbsolute, join, extname } from 'node:path';
 import { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { fetchHeadersWithin } from './fetchHeaders.js';
+import { WALLPAPERS } from '../wallpaperSet.js';
 
-export const BUILTIN_COUNT = 326;
-const BUILTIN_URL = 'https://gitlab.com/dwt1/wallpapers/-/raw/master/{id}.jpg';
+export const BUILTIN_COUNT = WALLPAPERS.length;
+// Unsplash's originals run to tens of megabytes, so the original is asked
+// for at 4K, which is still wider than the 1920px full image.
+const BUILTIN_URL = 'https://images.unsplash.com/{id}?w=3840&fit=max&q=85';
+// Changes when the built-in set does, so browsers drop images cached under
+// the old set's numbers.
+const BUILTIN_SET = 'unsplash-1';
 // The built-in set's resizing, unchanged: WebP for the full image, never
 // enlarged; the picker thumbnail as wsrv's default.
 const WSRV = 'https://wsrv.nl/?url={url}&w={width}&we&output=webp&q=80';
@@ -130,14 +136,30 @@ export function wallpaperCount(w = {}) {
 export function wallpaperVersion(w = {}) {
 	const { path, url, count, pad, start, resize } = w;
 	const files = path ? folderImages(path) : [];
-	return createHash('sha256').update(JSON.stringify({ path, url, count, pad, start, resize, files })).digest('base64url').slice(0, 10);
+	const set = path || url ? undefined : BUILTIN_SET;
+	return createHash('sha256').update(JSON.stringify({ path, url, count, pad, start, resize, files, set })).digest('base64url').slice(0, 10);
 }
 
 // The wallpaper of the day, 1 to the count, picked in the server's time zone.
+// Days are counted as serverDay() counts them, so the pick changes at the
+// same midnight as the day in the URL, summer time included.
 export function todayIndex(count, now = new Date()) {
 	if (!count) return 0;
-	const dayOfYear = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000);
+	const dayOfYear = serverDay(now) - serverDay(new Date(now.getFullYear(), 0, 1)) + 1;
 	return (dayOfYear % count) + 1;
+}
+
+// The server's day as a count of days, which ticks over at its midnight,
+// and the milliseconds until it next does. The dashboard puts the day in
+// "today" URLs, so a new day is never answered from the cache.
+export function serverDay(now = new Date()) {
+	return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+}
+
+export function msToNextDay(now = new Date()) {
+	const next = new Date(now);
+	next.setHours(24, 0, 0, 0);
+	return next.getTime() - now.getTime();
 }
 
 // "today" or a number from the request, as an index from 1 to the count,
@@ -160,7 +182,7 @@ export function originalFor(w = {}, n) {
 		const id = String((w.start ?? 1) + n - 1).padStart(w.pad ?? 0, '0');
 		return { url: w.url.replaceAll('{id}', id) };
 	}
-	return { url: BUILTIN_URL.replace('{id}', String(n).padStart(4, '0')) };
+	return { url: BUILTIN_URL.replace('{id}', WALLPAPERS[n - 1][0]) };
 }
 
 const resizeOf = (w) => w.resize ?? (w.path || w.url ? 'none' : 'wsrv');
@@ -249,9 +271,10 @@ export async function wallpaperResponse(w = {}, id, size, { signedIn, fetchFn } 
 	const n = parseIndex(id, wallpaperCount(w));
 	const image = n && (await loadWallpaper(w, n, SIZES[size], fetchFn));
 	if (!image) return new Response('Not found', { status: 404 });
-	// "today" changes at midnight. Numbered URLs carry wallpaperVersion, so
-	// they can be kept a week. Signed-in images stay out of shared caches.
-	const cache = isPublic ? 'public, max-age=3600' : 'private, max-age=604800, stale-while-revalidate=86400';
+	// "today" changes at midnight, at every size, so it is kept an hour.
+	// Numbered URLs carry wallpaperVersion, so they can be kept a week.
+	// Signed-in images stay out of shared caches.
+	const cache = isPublic ? 'public, max-age=3600' : id === 'today' ? 'private, max-age=3600' : 'private, max-age=604800, stale-while-revalidate=86400';
 	return new Response(image.body, {
 		headers: { 'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cache }
 	});

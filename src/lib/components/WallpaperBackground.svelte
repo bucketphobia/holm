@@ -1,10 +1,35 @@
+<script module>
+	// Taken once per page load, after the server worked out nextDayIn, so the
+	// switch comes a little late rather than early, however often the
+	// background mounts.
+	const pageLoadedAt = Date.now();
+</script>
+
 <script>
 	import { getContext } from 'svelte';
 	import { watchImage } from '$lib/imageLoad.js';
 	import { getWallpaperUrl, getWallpaperOriginalUrl } from '$lib/wallpaper.js';
 
 	let { wallpaperId = null } = $props();
-	const wallpapers = getContext('config')?.wallpapers;
+	const config = getContext('config')?.wallpapers;
+	// The server's day, moved on at its midnight while the page stays open, so
+	// the wallpaper of the day changes without a reload. Counted from the wall
+	// clock, since timers stall while a laptop sleeps.
+	let day = $state(config?.day);
+	$effect(() => {
+		if (config?.day == null || !config.nextDayIn) return;
+		const tick = () => {
+			const past = Date.now() - pageLoadedAt - config.nextDayIn;
+			day = config.day + (past >= 0 ? 1 + Math.floor(past / 86400000) : 0);
+		};
+		const timer = setInterval(tick, 60000);
+		document.addEventListener('visibilitychange', tick);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', tick);
+		};
+	});
+	const wallpapers = $derived(config && { ...config, day });
 	let loaded = $state(false);
 	let failed = $state(false);
 	let imgSrc = $derived(getWallpaperUrl(wallpaperId, wallpapers));
@@ -66,4 +91,7 @@
 		{/if}
 	{/if}
 </div>
-<div class="fixed inset-0 -z-10 pointer-events-none" style="background: linear-gradient(to right, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0.35) 100%);"></div>
+<!-- A soft dark fade at the top, under the clock, and at the bottom, under
+     the dock and the footer, so white text reads on a pale photo too; the
+     middle stays lightly tinted, so the photo itself shows. -->
+<div class="fixed inset-0 -z-10 pointer-events-none [background:var(--wallpaper-scrim)]"></div>

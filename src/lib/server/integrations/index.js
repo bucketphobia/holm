@@ -1,14 +1,20 @@
-// Static integration registry.
+// Integration registry.
 //
-// Adapters are imported eagerly so the framework knows about them at boot.
-// `getRegistry()` returns only the ones the operator enabled in config.yml —
-// an integration that isn't listed (or is listed with enabled: false) is
-// invisible to users entirely. This is the operator gate.
+// The built-in integrations are imported here; the operator's own are loaded
+// from `integrations_dir` at start (loadIntegrationsFolder). Each is checked
+// against the contract (contract.js) and skipped with a log line if it
+// doesn't fit. `getRegistry()` returns only the ones the operator enabled in
+// config.yml — an integration that isn't listed (or is listed with
+// enabled: false) is invisible to users entirely. This is the operator gate.
 //
-// To add a new integration: drop a new file in this directory, import it
-// here, push it onto KNOWN_ADAPTERS. Done.
+// To add a built-in integration: a new file in this directory, imported
+// here and pushed onto BUILT_IN. Done.
 
-import { getIntegrationsConfig, getAppsConfig } from '../config.js';
+import { readdirSync } from 'fs';
+import { join } from 'path';
+import { pathToFileURL } from 'url';
+import { getIntegrationsConfig, getAppsConfig, getIntegrationsDir } from '../config.js';
+import { prepare } from './contract.js';
 import immich from './immich.js';
 import paperless from './paperless.js';
 import papra from './papra.js';
@@ -32,9 +38,55 @@ import memos from './memos.js';
 import plane from './plane.js';
 import github from './github.js';
 import gitea from './gitea.js';
+import vikunja from './vikunja.js';
 
-const KNOWN_ADAPTERS = [immich, paperless, nextcloud, planka, karakeep, linkwarden, jellyfin, plex, navidrome, audiobookshelf, mealie, seerr, caldav, miniflux, komga, kavita, papra, thingport, invidious, memos, plane, github, gitea];
+const BUILT_IN = [immich, paperless, nextcloud, planka, karakeep, linkwarden, jellyfin, plex, navidrome, audiobookshelf, mealie, seerr, caldav, miniflux, komga, kavita, papra, thingport, invidious, memos, plane, github, gitea, vikunja];
+
+// Each one checked against the contract; one that fails is skipped, not fatal.
+const KNOWN_ADAPTERS = BUILT_IN.flatMap((exported, i) => {
+	try {
+		return [prepare(exported)];
+	} catch (err) {
+		console.error(`[integrations] skipped built-in ${exported?.id || `#${i}`}: ${err.message}`);
+		return [];
+	}
+});
 const BY_ID = new Map(KNOWN_ADAPTERS.map((a) => [a.id, a]));
+
+/**
+ * Loads each .js file in the operator's `integrations_dir`, once, at start.
+ * A file is checked like a built-in and gets the same toolkit. It may only
+ * add an integration: one whose id is taken is skipped, as is one that
+ * fails to load. Its code runs inside Holm, with access to every user's
+ * stored credentials, so the folder is only ever the operator's: never an
+ * upload or a URL.
+ */
+let folderLoaded = false;
+export async function loadIntegrationsFolder() {
+	const dir = getIntegrationsDir();
+	if (!dir || folderLoaded) return;
+	folderLoaded = true;
+	let files;
+	try {
+		files = readdirSync(dir).filter((f) => /\.m?js$/.test(f)).sort();
+	} catch (err) {
+		console.error(`[integrations] can't read integrations_dir ${dir}: ${err.message}`);
+		return;
+	}
+	for (const file of files) {
+		try {
+			const mod = await import(/* @vite-ignore */ pathToFileURL(join(dir, file)).href);
+			const adapter = prepare(mod.default);
+			if (BY_ID.has(adapter.id)) throw new Error(`uses the id ${adapter.id}, which is taken: a folder file may add an integration, never replace one`);
+			adapter.custom = true;
+			KNOWN_ADAPTERS.push(adapter);
+			BY_ID.set(adapter.id, adapter);
+			console.log(`[integrations] loaded ${adapter.id} from ${file}`);
+		} catch (err) {
+			console.error(`[integrations] skipped ${file}: ${err.message}`);
+		}
+	}
+}
 
 function resolveApp(id) {
 	const apps = getAppsConfig();

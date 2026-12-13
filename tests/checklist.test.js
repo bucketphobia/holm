@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { oneAtATime, progressOf, sameTask, setTask, tasksOf } from '../src/lib/checklist.js';
+import { htmlProgressOf, htmlTasksOf, oneAtATime, progressOf, sameTask, setHtmlTask, setTask, tasksOf } from '../src/lib/checklist.js';
 
 const memo = [
 	'# Errands',
@@ -74,4 +74,43 @@ test('oneAtATime: overlapping saves run one after another, so neither is lost', 
 	const after = next(() => 'ran');
 	await assert.rejects(failed, /nope/);
 	assert.equal(await after, 'ran');
+});
+
+// A checklist as Vikunja's editor saves it, with a list nested in an item.
+const item = (checked, text, nested = '') =>
+	`<li data-checked="${checked}" data-type="taskItem"><label><input${checked ? ' checked="checked"' : ''} type="checkbox"><span></span></label><div><p>${text}</p>${nested}</div></li>`;
+const html =
+	'<p>Shopping</p><ul data-type="taskList">' +
+	item(false, 'milk') +
+	item(true, 'eggs &amp; ham', `<ul data-type="taskList">${item(false, 'free range')}</ul>`) +
+	item(false, 'bread') +
+	'</ul><ul><li><p>not a task</p></li></ul>';
+
+test('htmlTasksOf reads each item once, a nested one in its own place, without its children', () => {
+	assert.deepEqual(htmlTasksOf(html), [
+		{ checked: false, text: 'milk' },
+		{ checked: true, text: 'eggs   ham' },
+		{ checked: false, text: 'free range' },
+		{ checked: false, text: 'bread' }
+	]);
+	assert.deepEqual(htmlTasksOf(''), []);
+	assert.deepEqual(htmlTasksOf(undefined), []);
+});
+
+test('htmlProgressOf counts done and total, null without tasks', () => {
+	assert.deepEqual(htmlProgressOf(html), { done: 1, total: 4 });
+	assert.equal(htmlProgressOf('<p>no list</p>'), null);
+});
+
+test('setHtmlTask changes only that item, box included, and refuses an index past the end', () => {
+	const ticked = setHtmlTask(html, 2, true);
+	assert.deepEqual(htmlTasksOf(ticked).map((t) => t.checked), [false, true, true, false]);
+	assert.equal(ticked, html.replace(item(false, 'free range'), item(true, 'free range')));
+
+	const unticked = setHtmlTask(html, 1, false);
+	assert.deepEqual(htmlTasksOf(unticked).map((t) => t.checked), [false, false, false, false]);
+	assert.ok(!unticked.includes('checked="checked"'));
+
+	assert.equal(setHtmlTask(html, 4, true), null);
+	assert.equal(setHtmlTask('', 0, true), null);
 });

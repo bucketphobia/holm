@@ -1,10 +1,10 @@
 <script>
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
-	import { nowPlaying, queue, shuffleAfter, playAt } from '$lib/stores/player.js';
+	import { nowPlaying, queue, shuffleAfter, playAt, readVolume, writeVolume } from '$lib/stores/player.js';
 	import { integrations as integrationsStore } from '$lib/stores/integrations.js';
 
-	// Corner player for a song, album or playlist picked in search.
+	// Bottom-centre player for a song, album or playlist picked in search.
 	// Deliberately small: play or pause, stop, volume, and how far along it is.
 	// An album or playlist plays in turn; a playlist adds Shuffle. No seeking.
 	let audio = $state(null);
@@ -60,6 +60,7 @@
 	}
 
 	onMount(() => {
+		({ volume, muted } = readVolume());
 		restore();
 		const onHide = () => { if (document.visibilityState === 'hidden') save(); };
 		window.addEventListener('pagehide', save);
@@ -122,6 +123,13 @@
 	function setVolume(v) {
 		volume = v;
 		muted = v === 0;
+		writeVolume(volume, muted);
+	}
+
+	function toggleMute() {
+		if (muted && volume === 0) volume = 0.5;
+		muted = !muted;
+		writeVolume(volume, muted);
 	}
 
 	// The volume slider closes on a tap outside the player or on Escape.
@@ -164,23 +172,31 @@
 		<div class="mini-player-volume glass-card menu-surface" role="group" aria-label="Volume">
 			<span class="mini-player-volume-num">{Math.round((muted ? 0 : volume) * 100)}</span>
 			<input type="range" min="0" max="1" step="0.01" aria-label="Volume" value={muted ? 0 : volume} style="--fill: {(muted ? 0 : volume) * 100}%" oninput={(e) => setVolume(+e.currentTarget.value)} />
-			<button type="button" class="mini-player-btn" aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onclick={() => { if (muted && volume === 0) volume = 0.5; muted = !muted; }}>
+			<button type="button" class="mini-player-btn" aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onclick={toggleMute}>
 				{@render speaker()}
 			</button>
 		</div>
 	{/if}
 	<div class="mini-player glass-card menu-surface animate-slide-up" role="region" aria-label="Now playing">
 		<div class="mini-player-art">
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-			{#if track.cover}<img src={track.cover} alt="" />{/if}
+			<div class="mini-player-cover">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+				{#if track.cover}<img src={track.cover} alt="" />{/if}
+			</div>
+			<!-- How far along, display only: a ring round the cover. -->
+			{#if !failed}
+				<svg class="mini-player-ring" viewBox="0 0 40 40" aria-hidden="true">
+					<circle cx="20" cy="20" r="19" pathLength="100" />
+					<circle class="is-done" cx="20" cy="20" r="19" pathLength="100" stroke-dasharray="{progress * 100} 100" />
+				</svg>
+			{/if}
 		</div>
 		<div class="mini-player-text">
 			<div class="mini-player-title" title={track.title}>{track.title}</div>
 			{#if failed}
 				<div class="mini-player-sub is-error">Couldn’t play this song</div>
 			{:else}
-				{#if track.artist}<div class="mini-player-sub" title={track.artist}>{track.artist}</div>{/if}
-				<div class="mini-player-time"><span>{time(current)}</span> / <span>{time(total)}</span></div>
+				<div class="mini-player-sub">{#if track.artist}<span class="mini-player-artist" title={track.artist}>{track.artist}</span><span aria-hidden="true">·</span>{/if}<span class="mini-player-time">{time(current)} / {time(total)}</span></div>
 			{/if}
 		</div>
 		<div class="mini-player-buttons">
@@ -204,30 +220,42 @@
 				{@render speaker()}
 			</button>
 		</div>
-		<!-- How far along, display only. -->
-		<div class="mini-player-progress" aria-hidden="true"><div style="transform: scaleX({progress})"></div></div>
 	</div>
 	</div>
 {/if}
 
 <style>
-	/* Placed by CornerStack. */
 	.mini-player {
-		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 10px 10px 12px;
-		border-radius: 16px;
-		overflow: hidden;
+		gap: 10px;
+		height: 48px;
+		padding: 0 6px 0 4px;
+		box-sizing: border-box;
+		border-radius: var(--radius-pill);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
-	.mini-player-wrap { position: relative; }
-	/* Upright pill over the Volume button: card padding 10px + half a 32px button - half the pill. */
+	/* A pill at the bottom middle. Centred with margins, not a transform:
+	   slide-up animates transform. Under the account menu (60), like the
+	   corner cards; CornerStack lifts those above it on narrow screens. */
+	.mini-player-wrap {
+		position: fixed;
+		z-index: 59;
+		left: 0;
+		right: 0;
+		margin: 0 auto;
+		bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+		width: min(300px, calc(100vw - 24px));
+	}
+	/* Phones: level with the corner cards, clear of the footer's two lines. */
+	@media (max-width: 767px) {
+		.mini-player-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
+	}
+	/* Upright pill over the Volume button: pill padding 6px + half a 30px button - half the pill. */
 	.mini-player-volume {
 		position: absolute;
 		z-index: 1;
-		right: calc(10px + 16px - 22px);
+		right: calc(6px + 15px - 22px);
 		bottom: calc(100% + 8px);
 		width: 44px;
 		display: flex;
@@ -235,17 +263,17 @@
 		align-items: center;
 		gap: 10px;
 		padding: 10px 0 6px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
 	.mini-player-volume input {
 		writing-mode: vertical-lr;
 		direction: rtl;
 		width: 4px;
-		height: 120px;
+		height: 60px;
 		margin: 4px 0;
 		appearance: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: linear-gradient(to top, var(--color-content) var(--fill), color-mix(in srgb, var(--color-content) 18%, transparent) var(--fill));
 		cursor: pointer;
 	}
@@ -253,7 +281,7 @@
 		appearance: none;
 		width: 14px;
 		height: 14px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--color-content);
 	}
 	.mini-player-volume input::-moz-range-track { background: transparent; }
@@ -261,39 +289,46 @@
 		width: 14px;
 		height: 14px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--color-content);
 	}
-	.mini-player-volume-num { font-size: 0.7rem; color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
-	.mini-player-art {
+	.mini-player-volume-num { font-size: var(--text-xs); color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
+	.mini-player-art { position: relative; width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; }
+	.mini-player-cover {
 		position: relative;
-		width: 48px;
-		height: 48px;
-		flex-shrink: 0;
-		border-radius: 8px;
+		width: 34px;
+		height: 34px;
+		border-radius: var(--radius-pill);
 		overflow: hidden;
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--color-content) 8%, transparent);
 		color: var(--color-content-dim);
 	}
-	.mini-player-art svg { width: 22px; height: 22px; }
-	.mini-player-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+	.mini-player-cover svg { width: 16px; height: 16px; }
+	.mini-player-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+	/* Starts at 12 o'clock and runs clockwise. */
+	.mini-player-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 2; }
+	.mini-player-ring circle { stroke: color-mix(in srgb, var(--color-content) 12%, transparent); }
+	.mini-player-ring circle.is-done { stroke: var(--color-content); stroke-linecap: round; }
 	.mini-player-text { flex: 1; min-width: 0; }
 	.mini-player-title,
-	.mini-player-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.mini-player-title { font-size: 0.85rem; font-weight: 600; color: var(--color-content); }
-	.mini-player-sub { font-size: 0.75rem; color: var(--color-content-dim); margin-top: 1px; }
+	.mini-player-sub,
+	.mini-player-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.mini-player-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); }
+	.mini-player-sub { font-size: var(--text-xs); color: var(--color-content-dim); margin-top: 1px; }
+	/* Artist · time on one line: the artist gives way, the time doesn't. */
+	.mini-player-sub:not(.is-error) { display: flex; gap: 5px; }
 	.mini-player-sub.is-error { color: var(--color-content-muted); }
-	.mini-player-time { font-size: 0.7rem; color: var(--color-content-dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
-	.mini-player-buttons { display: flex; gap: 2px; flex-shrink: 0; }
+	.mini-player-time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+	.mini-player-buttons { display: flex; gap: 0; flex-shrink: 0; }
 	.mini-player-btn {
-		width: 32px;
-		height: 32px;
+		width: 30px;
+		height: 30px;
 		display: grid;
 		place-items: center;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--color-content);
 		cursor: pointer;
@@ -303,17 +338,4 @@
 	.mini-player-btn:focus-visible { outline: 2px solid var(--color-content-muted); outline-offset: 1px; }
 	.mini-player-btn svg { width: 16px; height: 16px; }
 	.mini-player-btn.is-on { background: color-mix(in srgb, var(--color-content) 10%, transparent); }
-	.mini-player-progress {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: 3px;
-		background: color-mix(in srgb, var(--color-content) 10%, transparent);
-	}
-	.mini-player-progress div {
-		height: 100%;
-		background: var(--color-content-muted);
-		transform-origin: left;
-	}
 </style>

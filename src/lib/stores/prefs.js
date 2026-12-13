@@ -88,6 +88,23 @@ function createPrefsStore() {
 				return next;
 			});
 		},
+		/**
+		 * Replace the prefs outright, on the account too: a PATCH merges, so
+		 * the keys left out would stay in the saved row and come back on the
+		 * next load. PUT stores exactly this.
+		 */
+		replace(value) {
+			saveLocal(value);
+			_set(value);
+			if (!serverSyncEnabled || !browser) return;
+			clearTimeout(debounceTimer);
+			const { name, username, groups, ...serverPrefs } = value;
+			fetch('/api/prefs', {
+				method: 'PUT',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(serverPrefs)
+			}).catch(() => { /* silent fail — localStorage is the fallback */ });
+		},
 		reset() {
 			if (browser) {
 				localStorage.removeItem(STORAGE_KEY);

@@ -1,4 +1,4 @@
-// Invidious integration adapter.
+// Invidious integration.
 //
 // Surfaces:
 //   - searchProviders.videos — YouTube videos, through an Invidious instance
@@ -22,14 +22,16 @@ const THUMB = 'mqdefault.jpg';
 // YouTube video ids: 11 chars of base64url.
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
-/** @type {import('./_types.js').IntegrationAdapter} */
-const adapter = {
+/** @type {import('./_types.js').IntegrationFile} */
+export default ({ image }) => ({
+	contract: 1,
 	id: 'invidious',
 	name: 'Invidious',
-	icon: 'di:invidious',
 	shortcut: 'yt',
 	description: 'YouTube front end — search videos',
 	shared: true,
+	// Only an http(s) URL; with anything else every call returns early.
+	baseUrl: (config) => httpBase(config.url) || '',
 
 	configSchema: [
 		{ key: 'url', type: 'url', label: 'Invidious URL', required: true, fromOperatorDefault: 'default_url' },
@@ -38,11 +40,11 @@ const adapter = {
 		{ key: 'language', type: 'text', label: 'Language', fromOperatorDefault: 'language' }
 	],
 
-	async test({ config, fetch }) {
-		const base = baseUrl(config?.url);
+	async test({ api, config }) {
+		const base = api.base;
 		if (!base) return { ok: false, message: 'Set integrations.invidious.default_url in config.yml' };
 		try {
-			await search(base, 'test', fetch, config);
+			await search(api, 'test', config);
 			return { ok: true, message: 'Connected' };
 		} catch {
 			return { ok: false, message: unreachable(base) };
@@ -52,17 +54,15 @@ const adapter = {
 	searchProviders: {
 		videos: {
 			label: 'YouTube',
-			mode: 'inline',
 			kind: 'video',
-			layout: 'video',
-			failMessage: (config) => unreachable(baseUrl(config?.url) || 'the Invidious server'),
-			async query({ config, query, limit, fetch }) {
-				const base = baseUrl(config?.url);
+			failMessage: (config) => unreachable(httpBase(config?.url) || 'the Invidious server'),
+			async query({ api, proxyUrl, config, query, limit }) {
+				const base = api.base;
 				const trimmed = (query || '').trim();
 				if (!base || !trimmed) return { results: [] };
 
-				const videos = await search(base, trimmed, fetch, config);
-				const open = baseUrl(config.openUrl) || base;
+				const videos = await search(api, trimmed, config);
+				const open = httpBase(config.openUrl) || base;
 				return {
 					results: videos
 						.filter((v) => v?.type === 'video' && VIDEO_ID.test(v.videoId || ''))
@@ -71,10 +71,9 @@ const adapter = {
 							id: v.videoId,
 							title: v.title || 'Untitled',
 							subtitle: v.author || '',
-							thumbnail: `/api/integrations/invidious/proxy/thumb/${v.videoId}`,
+							thumbnail: proxyUrl('thumb', v.videoId),
 							href: `${open}/watch?v=${v.videoId}`,
 							meta: {
-								kind: 'video',
 								duration: v.liveNow ? 'LIVE' : formatLength(v.lengthSeconds),
 								info: [v.viewCountText, v.publishedText].filter(Boolean).join(' · ')
 							}
@@ -86,24 +85,12 @@ const adapter = {
 	},
 
 	proxy: {
-		thumb: {
-			defaultCacheControl: 'private, max-age=86400',
-			async fetch({ config, params, fetch }) {
-				const base = baseUrl(config?.url);
-				const id = params.path?.[0];
-				if (!base || !id || !VIDEO_ID.test(id)) {
-					return new Response('Invalid video id', { status: 400 });
-				}
-				return fetch(`${base}/vi/${id}/${THUMB}`, { method: 'GET' });
-			}
-		}
-	},
-
-	widgets: {}
-};
+		thumb: image({ match: VIDEO_ID, cacheControl: 'private, max-age=86400', path: (id) => `/vi/${id}/${THUMB}` })
+	}
+});
 
 // An operator URL, without a trailing slash; null unless it is http(s).
-function baseUrl(value) {
+function httpBase(value) {
 	try {
 		const url = new URL(value || '');
 		if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
@@ -115,16 +102,11 @@ function baseUrl(value) {
 
 // Public instances often answer with a bot check page instead of JSON, so
 // anything but a JSON array counts as down.
-async function search(base, q, fetch, { region, language } = {}) {
+async function search(api, q, { region, language } = {}) {
 	const params = new URLSearchParams({ q, type: 'video' });
 	if (/^[A-Za-z]{2}$/.test(region || '')) params.set('region', region.toUpperCase());
 	if (/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$/.test(language || '')) params.set('hl', language);
-	const res = await fetch(`${base}/api/v1/search?${params}`, {
-		method: 'GET',
-		headers: { accept: 'application/json' }
-	});
-	if (!res.ok) throw new Error(`Invidious search failed: ${res.status}`);
-	const data = await res.json();
+	const data = await api.get(`/api/v1/search?${params}`);
 	if (!Array.isArray(data)) throw new Error('Invidious sent an unexpected reply');
 	return data;
 }
@@ -158,4 +140,3 @@ function formatLength(seconds) {
 	return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
-export default adapter;

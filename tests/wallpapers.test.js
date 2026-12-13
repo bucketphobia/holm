@@ -18,10 +18,14 @@ import {
 	wallpaperResponse,
 	wallpaperVersion,
 	hasResizer,
+	serverDay,
+	msToNextDay,
+	todayIndex,
 	FULL_WIDTH,
 	THUMB_WIDTH,
 	MAX_BYTES
 } from '../src/lib/server/wallpapers.js';
+import { getWallpaperUrl, getWallpaperOriginalUrl, getWallpaperThumbUrl } from '../src/lib/wallpaper.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
@@ -49,14 +53,14 @@ const image = (type = 'image/jpeg', body = JPEG, headers = {}) => () =>
 
 test('with no path, url or resize, the source is the built-in set through wsrv.nl, as before', () => {
 	for (const w of [undefined, {}, { enabled: true }]) assert.equal(wallpapersError(w), null);
-	assert.equal(wallpaperCount({ enabled: true }), 326);
+	assert.equal(wallpaperCount({ enabled: true }), 375);
 	// The shape older configs and config.demo.yml carry: still the built-in set.
 	const legacy = { enabled: true, source: 'gitlab', count: 326 };
 	assert.equal(wallpapersError(legacy), null);
-	assert.equal(wallpaperCount(legacy), 326);
+	assert.equal(wallpaperCount(legacy), 375);
 	assert.equal(resizedUrl(legacy, originalFor(legacy, 1), FULL_WIDTH).startsWith('https://wsrv.nl/'), true);
 	const original = originalFor({}, 7);
-	assert.deepEqual(original, { url: 'https://gitlab.com/dwt1/wallpapers/-/raw/master/0007.jpg' });
+	assert.deepEqual(original, { url: 'https://images.unsplash.com/photo-1663572354532-db7fbde50cd0?w=3840&fit=max&q=85' });
 	const src = encodeURIComponent(original.url);
 	assert.equal(resizedUrl({}, original, FULL_WIDTH), `https://wsrv.nl/?url=${src}&w=1920&we&output=webp&q=80`);
 	assert.equal(resizedUrl({}, original, THUMB_WIDTH), `https://wsrv.nl/?url=${src}&w=200&q=75`);
@@ -219,6 +223,48 @@ test('only today at full size is public; numbered ids, thumbs and originals need
 	assert.equal(today.status, 200);
 	assert.equal(today.headers.get('Cache-Control'), 'public, max-age=3600');
 	assert.equal(today.headers.get('X-Content-Type-Options'), 'nosniff');
+});
+
+test('signed in, today at every size is kept an hour, since it changes at midnight', async () => {
+	const dir = folder(['a.jpg']);
+	for (const size of ['full', 'thumb', 'original']) {
+		const res = await wallpaperResponse({ path: dir }, 'today', size, { signedIn: true, fetchFn: fakeFetch({}) });
+		assert.equal(res.status, 200, size);
+		assert.match(res.headers.get('Cache-Control'), /max-age=3600$/, size);
+	}
+});
+
+test('serverDay ticks over at local midnight, msToNextDay counts down to it', () => {
+	const evening = new Date(2026, 11, 2, 23, 59, 0);
+	const morning = new Date(2026, 11, 3, 0, 1, 0);
+	assert.equal(serverDay(morning), serverDay(evening) + 1);
+	assert.equal(serverDay(new Date(2026, 11, 3, 23, 0, 0)), serverDay(morning));
+	assert.equal(msToNextDay(evening), 60000);
+});
+
+test('in summer time, the pick of the day changes at the same midnight as serverDay', () => {
+	const tz = process.env.TZ;
+	process.env.TZ = 'Europe/London';
+	try {
+		const before = new Date(2026, 6, 1, 23, 59, 30);
+		const after = new Date(2026, 6, 2, 0, 0, 30);
+		assert.equal(serverDay(after), serverDay(before) + 1);
+		assert.equal(todayIndex(1000, after), todayIndex(1000, before) + 1);
+		assert.equal(todayIndex(1000, new Date(2026, 6, 2, 1, 0, 30)), todayIndex(1000, after));
+	} finally {
+		if (tz === undefined) delete process.env.TZ;
+		else process.env.TZ = tz;
+	}
+});
+
+test('the wallpaper of the day carries the day; a picked one does not', () => {
+	const w = { count: 3, v: 'abc', day: 20424 };
+	assert.equal(getWallpaperUrl(null, w), '/api/wallpaper/today?v=abc&day=20424');
+	assert.equal(getWallpaperOriginalUrl(null, w), '/api/wallpaper/today/original?v=abc&day=20424');
+	assert.equal(getWallpaperThumbUrl(4, w), '/api/wallpaper/today/thumb?v=abc&day=20424');
+	assert.equal(getWallpaperUrl(2, w), '/api/wallpaper/0002?v=abc');
+	assert.equal(getWallpaperUrl(null, { count: 3 }), '/api/wallpaper/today');
+	assert.equal(getWallpaperUrl(), '/api/wallpaper/today');
 });
 
 test('signed in, numbered images are private, kept a week', async () => {
