@@ -86,7 +86,8 @@ customization:
 #   groups          Optional list of OIDC groups, e.g. ["arr"]. Only users in at least
 #                   one of them see the app; omit it and everyone does. Group changes
 #                   apply at the user's next login.
-#   default_visible Whether the app is auto-placed on a fresh user's surface. Default true.
+#   default_visible Whether the app is placed on the grid: a new user's, or an existing
+#                   user's when they gain the app. Default true.
 #                   Users can still add/remove from the catalog at any time.
 #   tags            Optional list of strings, shown (up to three) on the app's search result.
 #   app_store       Optional: { ios, android } links for onboarding.

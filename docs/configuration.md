@@ -99,7 +99,7 @@ apps:
     icon_mono: "si:immich"                 # mono icon for the Monochrome and Muted styles (optional)
     tile_color: "#4250AF"                  # brand tile background (optional)
     self_hosted: true                      # listed in onboarding's services slide
-    default_visible: true                  # placed on the grid; with customization on, only on a new user's
+    default_visible: true                  # on the grid, including an existing person's when they gain it
     on_click: getting_started              # optional: open (default) | getting_started | menu
     app_store:
       ios: "https://apps.apple.com/..."

@@ -1142,10 +1142,9 @@
 		border-radius: 9999px;
 		background: #fbbf24;
 		color: #1c1917;
-		font-size: 0.6rem;
-		font-weight: 600;
-		line-height: 1.2;
-		letter-spacing: 0.02em;
+		font-size: var(--text-xs);
+		font-weight: 500;
+		line-height: var(--text-xs--line-height);
 		white-space: nowrap;
 		box-shadow: 0 0 0 2px var(--health-ring, rgba(20, 20, 22, 0.85));
 		pointer-events: none;
