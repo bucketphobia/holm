@@ -10,13 +10,12 @@ The `[release]` pull request for an alpha copies the lines of the pull
 requests merged since the last release under `## Unreleased`; the release
 pull request renames that heading to the version and date.
 
-## Unreleased
+## 0.13.0 — 2026-12-13
 
-- **New:** Detail views for documents, photos, videos, recipes, tasks, events, books, code and 3D models, each shaped by what it shows. ([#146](https://github.com/man15h/holm/pull/146), [#149](https://github.com/man15h/holm/pull/149))
-- **New:** Paperless, Papra and Immich results open in place, with Download. ([#143](https://github.com/man15h/holm/pull/143))
-- **New:** Mealie recipes and Miniflux articles open in place; articles with Star and Read. ([#143](https://github.com/man15h/holm/pull/143))
+- **New:** Results open in place, in a detail view shaped by what it shows: documents, photos, videos, recipes, articles, tasks, events, books, code and 3D models. ([#143](https://github.com/man15h/holm/pull/143), [#146](https://github.com/man15h/holm/pull/146), [#149](https://github.com/man15h/holm/pull/149), [#159](https://github.com/man15h/holm/pull/159))
+- **New:** Paperless, Papra and Immich files download from their view; Miniflux articles take Star and Read. ([#143](https://github.com/man15h/holm/pull/143))
 - **New:** Vikunja integration: search tasks, add them to your Inbox with `!vk`, tick checklists. Contributed by [@echtermax](https://github.com/echtermax). ([#133](https://github.com/man15h/holm/pull/133), [#146](https://github.com/man15h/holm/pull/146))
-- **New:** Add your own integrations from a folder set by `integrations_dir`, marked Custom in Configure. ([#141](https://github.com/man15h/holm/pull/141))
+- **New:** Add your own integrations from a folder set by `integrations_dir`, marked Custom in Configure. ([#141](https://github.com/man15h/holm/pull/141), [#152](https://github.com/man15h/holm/pull/152))
 - **New:** App search results show their tags. ([#140](https://github.com/man15h/holm/pull/140))
 - **New:** Navidrome albums and playlists open a detail view with their songs; with the player on, a click on a song plays from there, and the player is a smaller pill with a progress ring at the bottom middle. ([#153](https://github.com/man15h/holm/pull/153))
 - **New:** A red dot on Settings while a newer Holm is out. ([#159](https://github.com/man15h/holm/pull/159))
@@ -25,19 +24,17 @@ pull request renames that heading to the version and date.
 - **Improved:** A rejected key says so in search, with a Configure button. ([#140](https://github.com/man15h/holm/pull/140))
 - **Improved:** "More in" opens the app's own search for what you typed. ([#140](https://github.com/man15h/holm/pull/140))
 - **Improved:** A scoped search says when there's nothing, or too little typed. ([#140](https://github.com/man15h/holm/pull/140))
-- **Improved:** Mealie and Miniflux rows get icons, Papra rows a date. ([#140](https://github.com/man15h/holm/pull/140))
+- **Improved:** Papra rows show the document's date. ([#140](https://github.com/man15h/holm/pull/140))
 - **Improved:** Holm uses the device's own font by default; `branding.font.family` still sets another. ([#148](https://github.com/man15h/holm/pull/148))
-- **Improved:** Custom integrations get one name per thing in result types and details. ([#152](https://github.com/man15h/holm/pull/152))
 - **Improved:** Clearer text: one type scale, steadier weights, no all-caps labels. ([#154](https://github.com/man15h/holm/pull/154))
-- **Improved:** Dialogs share the same glass. Integration menus hover cleanly, and Connect matches Connected. ([#156](https://github.com/man15h/holm/pull/156))
-- **Improved:** A calmer main page: clock on top, daily photos with credits, cleaner corners. ([#159](https://github.com/man15h/holm/pull/159))
-- **Improved:** Configure regrouped, with a Profile and an About tab showing what's new. ([#159](https://github.com/man15h/holm/pull/159))
-- **Improved:** Search reads cleaner: no repeated headings, quieter details, Open no longer shouts. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** Dialogs and menus share one glass. ([#156](https://github.com/man15h/holm/pull/156))
+- **Improved:** A calmer main page: clock on top with no event under it, daily photos with credits, cleaner corners. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** The built-in wallpapers are a new set, so one picked by number shows a different photo. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** Configure regrouped, with an About tab showing what's new; Log out and Change password moved from the corner button to Profile. ([#159](https://github.com/man15h/holm/pull/159))
+- **Improved:** Search drops section headings that repeat what each row already shows. ([#159](https://github.com/man15h/holm/pull/159))
 - **Fixed:** Daily rotation shows each day's new wallpaper on large screens too. ([#139](https://github.com/man15h/holm/pull/139))
-- **Fixed:** The calendar line says when the calendar can't be reached. ([#140](https://github.com/man15h/holm/pull/140))
 - **Fixed:** Login keeps working after the sign-in provider changes its keys; no restart needed. ([#145](https://github.com/man15h/holm/pull/145))
 - **Fixed:** Checklists keep spaces round italics; Memos, CalDAV and Linkwarden icons show on dark. ([#154](https://github.com/man15h/holm/pull/154))
-- **Fixed:** Memos, Calendar and Linkwarden icons show on their tiles again in the Dynamic theme, and the Memos scope chip reads on the resting search bar. ([#155](https://github.com/man15h/holm/pull/155))
 - **Fixed:** A failed sign-in shows a proper page with a way back. ([#159](https://github.com/man15h/holm/pull/159))
 
 ## 0.12.0 — 2026-11-05
