@@ -2,7 +2,7 @@
 
 Everything is in a single `config.yml`, found at `CONFIG_PATH` (default `config.yml` in the working directory; `/app/config.yml` in the image). [`config.minimal.yml`](../config.minimal.yml) is the smallest working config, [`config.example.yml`](../config.example.yml) is an annotated example of everything, [`config.demo.yml`](../config.demo.yml) runs the demo with no sign-in, and the [reference table](#reference) below lists every key.
 
-**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, and the encryption key. A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value) makes every request fail with the reason in the log until it's fixed.
+**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value) makes every request fail with the reason in the log until it's fixed.
 
 **Failing closed.** Holm refuses to start, and logs why, when the config is missing or unreadable, isn't valid YAML, names an unset or empty `${VAR}`, when `HOLM_SECRET_KEY` is malformed, or when the data directory isn't writable. That directory holds the database and, without `HOLM_SECRET_KEY`, the key file, so it must be writable even with `database.enabled: false` unless you set `HOLM_SECRET_KEY`. It never falls back to defaults with sign-in off.
 
@@ -354,7 +354,7 @@ wallpapers:
   # resize: "http://imgproxy:8080/insecure/rs:fit:{width}/plain/local:///{file}@webp"
 ```
 
-Users still pick wallpapers by number in Configure → Appearance, and the daily rotation runs through the whole set. Extensions match in any case (`.JPG` too). A photo added to the folder shows up on the next page load, with no restart. Folder images are served by their number in the sorted list, never by a filename from the request. Hidden files, subfolders and symlinks are skipped. Adding or removing files renumbers the ones after them. Wallpaper URLs carry a version that changes whenever the folder's files or any `wallpapers` setting do, so browsers fetch fresh images instead of ones cached under the same number. To replace an image, give the new one a new name: overwriting a file under the same name keeps the old one in browsers for up to a week. If someone's pick runs past the end of a smaller set, they get the wallpaper of the day.
+Users still pick wallpapers by number in Configure → Appearance, and the daily rotation runs through the whole set. Extensions match in any case (`.JPG` too). A photo added to the folder shows up on the next page load, with no restart. Folder images are served by their number in the sorted list, never by a filename from the request. Hidden files, subfolders and symlinks are skipped. Adding or removing files renumbers the ones after them. Wallpaper URLs carry a version that changes whenever the folder's files or any `wallpapers` setting do, so browsers fetch fresh images instead of ones cached under the same number. To replace an image, give the new one a new name: overwriting a file under the same name keeps the old one in browsers for up to a week. If someone's pick runs past the end of a smaller set, they get the wallpaper of the day. The day is the server's: the wallpaper of the day changes at the server's midnight, and an open dashboard moves to the new one on its own.
 
 Holm serves only JPEG, PNG, WebP and AVIF, up to 25 MB each, with `X-Content-Type-Options: nosniff`. It checks the type the server sends for `url` images and the extension for folder images. Anything else, including SVG, gets a 404.
 
@@ -400,7 +400,9 @@ Holm checks `wallpapers` when it loads the config, like `search.on_focus`. Any o
 
 Users connect integrations with their own credentials, encrypted at rest with AES-256-GCM. Set `HOLM_SECRET_KEY` (32 bytes, hex or base64: `openssl rand -hex 32`) in production. Without it, Holm generates `.integrations-key` in the same directory as the database, so anyone with a copy of the data directory also has the key. The same key signs sessions, so changing it signs everyone out.
 
-For the list of supported apps, how users connect and how to add a new integration, see [integrations.md](integrations.md).
+**Your own integrations.** `integrations_dir` names a folder, relative to `config.yml`, whose `.js` and `.mjs` files Holm loads at start as integrations of your own, with no rebuild. Each is checked like a built-in one and skipped, with the reason in the log, when it doesn't fit or its `id` is already taken: a file can add an integration, never replace one. It is enabled under `integrations:` like any other, and its card in Configure is marked **Custom**. The folder is ignored when `database.enabled` is `false`. A file there runs inside Holm and can read every user's stored keys, so only load code you wrote or have read. With Docker, mount it next to the config (`./integrations:/app/integrations:ro`).
+
+For the list of supported apps, how users connect and how to write an integration, see [integrations.md](integrations.md).
 
 ## Embedding Holm in another page
 
@@ -446,6 +448,9 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `integrations.<id>.name` / `shortcut` / `tip` | string | adapter's | yes | Display name, `!scope`, a hint on the connect card |
 | `integrations.<id>.default_url` | URL | none | yes | Pins the server URL for every user. Set it for every integration |
 | `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders and upcoming events |
+| `integrations_dir` | path | none | restart | A folder of your own integration files, relative to `config.yml`; off without the database. See [Integration credentials](#integration-credentials) and [integrations.md](integrations.md#adding-an-integration) |
+| `integrations.plane.default_workspace` | string | none | yes | Pins the workspace for every user: their Plane form shows it as "Set by your administrator" |
+| `integrations.invidious.open_url` / `region` / `language` | URL / string / string | none | yes | Where videos open, the two-letter country and the language YouTube answers for. See [integrations.md](integrations.md#enabling-an-integration-operator) |
 | `integrations.planka.cache_ttl` | seconds | `300` | yes | How long Planka cards are cached per user |
 | `integrations.vikunja.cache_ttl` | seconds | `300` | yes | How long the Inbox and project names are cached per user |
 | `wallpapers.enabled` | bool | `false` | yes | Wallpaper picker and daily rotation |
