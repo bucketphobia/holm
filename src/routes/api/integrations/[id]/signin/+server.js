@@ -34,7 +34,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) return json({ error: 'Unknown integration' }, { status: 404 });
 	if (!adapter.signIn) return json({ error: 'This integration has no sign-in flow' }, { status: 400 });
 
@@ -69,7 +69,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 		// Its own deadline, so a slow attempt leaves the code fallback its full 8 s.
 		let linked = {};
 		if (adapter.linked?.connect) {
-			({ linked } = await adapterContext(user.username, adapter, null, config));
+			({ linked } = await adapterContext(user, adapter, null, config));
 			if (Object.keys(linked).length) {
 				const connected = await adapter.linked
 					.connect({ config, linked, fetch: withDeadline(fetch, STEP_TIMEOUT_MS) })
@@ -126,7 +126,7 @@ export async function POST({ cookies, url, request, params, fetch }) {
 		// is what the sign-in can lend them once (Plex's account token), never
 		// saved.
 		const fresh = res.forLinked ? { [adapter.id]: { ...flow.config, ...res.config, ...res.forLinked } } : {};
-		await autoConnect(user.username, withDeadline(fetch, AUTO_CONNECT_TIMEOUT_MS), { fresh, signedIn: adapter.id }).catch(() => {});
+		await autoConnect(user, withDeadline(fetch, AUTO_CONNECT_TIMEOUT_MS), { fresh, signedIn: adapter.id }).catch(() => {});
 		return json(saved);
 	}
 

@@ -3,9 +3,11 @@
 // The built-in integrations are imported here; the operator's own are loaded
 // from `integrations_dir` at start (loadIntegrationsFolder). Each is checked
 // against the contract (contract.js) and skipped with a log line if it
-// doesn't fit. `getRegistry()` returns only the ones the operator enabled in
+// doesn't fit. `getRegistry(user)` returns only the ones the operator enabled in
 // config.yml — an integration that isn't listed (or is listed with
 // enabled: false) is invisible to users entirely. This is the operator gate.
+// `groups:` on an integration narrows it to users in one of those groups,
+// as on an app; without a user (or with auth off) one with groups is hidden.
 //
 // To add a built-in integration: a new file in this directory, imported
 // here and pushed onto BUILT_IN. Done.
@@ -15,6 +17,7 @@ import { join } from 'path';
 import { pathToFileURL } from 'url';
 import { getIntegrationsConfig, getAppsConfig, getIntegrationsDir } from '../config.js';
 import { prepare } from './contract.js';
+import { inGroups } from '../appAccess.js';
 import immich from './immich.js';
 import paperless from './paperless.js';
 import papra from './papra.js';
@@ -105,16 +108,23 @@ function isEnabled(operatorEntry, adapter) {
 	return operatorEntry.enabled !== false;
 }
 
+// Enabled, and `user` is in its groups. Nothing comes from the app with
+// the same id: an integration without groups is everyone's.
+function canUse(operatorEntry, adapter, user) {
+	return isEnabled(operatorEntry, adapter) && inGroups(operatorEntry.groups, user);
+}
+
 /**
- * Returns enabled adapter metadata + per-integration operator settings.
- * Used by the API layer to advertise what's available to users.
+ * Returns the adapter metadata + per-integration operator settings of every
+ * integration `user` may use. Used by the API layer to advertise what's
+ * available to them.
  */
-export function getRegistry() {
+export function getRegistry(user) {
 	const cfg = getIntegrationsConfig() || {};
 	const out = [];
 	for (const adapter of KNOWN_ADAPTERS) {
 		const operatorEntry = cfg[adapter.id];
-		if (!isEnabled(operatorEntry, adapter)) continue;
+		if (!canUse(operatorEntry, adapter, user)) continue;
 		const app = resolveApp(adapter.id);
 		out.push({
 			adapter,
@@ -128,19 +138,36 @@ export function getRegistry() {
 }
 
 /**
- * Returns the adapter for a given id, OR null if it's disabled / unknown.
- * Use this in API handlers to enforce the operator gate.
+ * Returns the adapter for a given id, OR null if it's disabled / unknown or
+ * `user` isn't in its groups. Use this in API handlers to enforce the gate.
  */
-export function getAdapter(id) {
+export function getAdapter(id, user) {
+	const cfg = getIntegrationsConfig() || {};
+	const adapter = BY_ID.get(id) || null;
+	return canUse(cfg[id], adapter, user) ? adapter : null;
+}
+
+/**
+ * The adapter for an enabled integration, whoever asks. Only for code that
+ * reads a connection someone already reached through getAdapter(id, user),
+ * like the store applying the operator's URLs.
+ */
+export function getEnabledAdapter(id) {
 	const cfg = getIntegrationsConfig() || {};
 	const adapter = BY_ID.get(id) || null;
 	return isEnabled(cfg[id], adapter) ? adapter : null;
 }
 
+/** Every enabled adapter, whoever asks; the same caveat as getEnabledAdapter. */
+export function getEnabledAdapters() {
+	const cfg = getIntegrationsConfig() || {};
+	return KNOWN_ADAPTERS.filter((adapter) => isEnabled(cfg[adapter.id], adapter));
+}
+
 /**
  * Returns the operator's settings block for an integration (the value of
  * `integrations.<id>` in config.yml). Useful for `fromOperatorDefault`
- * field prefills.
+ * field prefills. Not a gate: check getAdapter(id, user) first.
  */
 export function getOperatorDefaults(id) {
 	const cfg = getIntegrationsConfig() || {};

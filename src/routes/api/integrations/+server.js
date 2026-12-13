@@ -17,10 +17,10 @@ export async function GET({ cookies, url, fetch }) {
 
 	// Connect integrations that sign in through another one (Seerr through
 	// Jellyfin or Plex) before listing, so they show up already connected.
-	await autoConnect(user.username, withDeadline(fetch, 5000));
+	await autoConnect(user, withDeadline(fetch, 5000));
 
-	const registry = getRegistry();
-	const connections = user ? await listConnections(user.username) : [];
+	const registry = getRegistry(user);
+	const connections = user ? await listConnections(user) : [];
 	const byId = new Map(connections.map((c) => [c.integrationId, c]));
 
 	const integrations = await Promise.all(registry.map(async ({ adapter, icon, operator, availableSurfaces }) => {

@@ -83,10 +83,11 @@ customization:
 #   icon_mono       Mono icon for the Monochrome and Muted styles (optional). Same prefixes. Falls back to grayscale.
 #   tile_color      Hex background for iOS-style brand tile (optional). e.g. "#FF0000".
 #   self_hosted     Marks as self-hosted (shows in onboarding). Default false.
-#   groups          Optional list of OIDC groups, e.g. ["arr"]. Only users in at least
-#                   one of them see the app; omit it and everyone does. Group changes
-#                   apply at the user's next login.
-#   default_visible Whether the app is auto-placed on a fresh user's surface. Default true.
+#   groups          Optional list of OIDC groups, e.g. ["arr"], or one name: arr. Only
+#                   users in at least one of them see the app; omit it and everyone does.
+#                   Group changes apply at the user's next login.
+#   default_visible Whether the app is placed on the grid: a new user's, or an existing
+#                   user's when they gain the app. Default true.
 #                   Users can still add/remove from the catalog at any time.
 #   tags            Optional list of strings, shown (up to three) on the app's search result.
 #   app_store       Optional: { ios, android } links for onboarding.
@@ -186,7 +187,7 @@ search:
   name: "Google"                              # Shown as subtitle in the search dropdown
   icon: "di:google"                           # Icon prefix (di:, si:, or full URL)
   # on_focus: top                            # Desktop: top (bar slides up) or in_place; each person can override it
-  # transparency: theme                      # theme (follows Glass) or solid; each person can override it
+  # transparency: theme                      # theme (follows Transparency) or solid; each person can override it
   # hints: rotating                          # rotating (typed out in turn) or still; each person can override it
 
 # ── Integrations ────────────────────────────────────────────
@@ -238,10 +239,11 @@ integrations:
     name: "Photos"                            # Optional — overrides adapter's default display name
     shortcut: "photos"                        # Optional — !<shortcut> in the search bar scopes results to this integration (adapter default shown)
     default_url: "https://photos.example.com" # Pins the server URL for every user (checked on the server)
+    # groups: ["family"]                      # Optional — only these OIDC groups get it (or one name: family); left out = everyone
     # tip: "Find your API key under Account settings"   # Optional hint on the connect card
     surfaces:                                 # Which surfaces this instance is allowed to power
       search: true                            # Photo search in the search bar
-      widgets: false                          # Navidrome's player, the Calendar's reminders and upcoming events
+      widgets: false                          # Navidrome's player, the Calendar's reminders
   paperless:
     enabled: true
     name: "Paperless"
@@ -502,8 +504,8 @@ changelog:
   enabled: true                # false turns the dialog off for everyone
 
 # ── Update notice ───────────────────────────────────────────
-# Holm's server asks GitHub for the latest release at most every 6 hours and
-# Configure shows "vX.Y.Z available" when there's a newer one.
+# Holm's server asks GitHub for the latest release at most every 6 hours; when
+# there's a newer one, Settings gets a red dot and About says "Version X is available".
 update_check:
   enabled: true                # false = never ask GitHub
 

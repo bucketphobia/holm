@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
 	defaultWidgetLayout,
+	fixedWidgetLayout,
 	synthesizeFromLegacyPrefs,
 	findFreeSlot,
 	clamp,
@@ -17,7 +18,10 @@ import {
 	addInstance,
 	addAppInstance,
 	removeInstance,
-	findAppInstance
+	findAppInstance,
+	reconcileGrantedApps,
+	isNewApp,
+	NEW_APP_MS
 } from '../../src/lib/widgets/layout.js';
 
 import { WIDGET_TYPES } from '../../src/lib/widgets/registry.js';
@@ -60,6 +64,29 @@ test('defaultWidgetLayout places default-visible apps that are not self-hosted',
 	// self_hosted only feeds onboarding's services slide; placement is default_visible's job
 	const layout = defaultWidgetLayout([{ id: 'jellyfin', name: 'Jellyfin', default: true, selfHosted: false }], stubRegistry);
 	assert.deepEqual(layout.map((i) => i.config.appId), ['jellyfin']);
+});
+
+test('fixedWidgetLayout follows the apps the viewer has now, in catalog order', () => {
+	// #135: with customization off, an app gained after the first visit gets a
+	// tile, and one the viewer lost goes, whatever layout was saved before.
+	const first = fixedWidgetLayout(sampleCatalog, stubRegistry);
+	assert.deepEqual(first.map((i) => i.config.appId), ['photos', 'cloud']);
+
+	const gained = [sampleCatalog[0], { id: 'music', name: 'Music', default: true }, sampleCatalog[1]];
+	assert.deepEqual(fixedWidgetLayout(gained, stubRegistry).map((i) => i.config.appId), ['photos', 'music', 'cloud']);
+
+	const lost = fixedWidgetLayout([sampleCatalog[1]], stubRegistry);
+	assert.deepEqual(lost.map((i) => i.config.appId), ['cloud']);
+	assert.deepEqual({ x: lost[0].x, y: lost[0].y }, { x: 0, y: 0 });
+});
+
+test('fixedWidgetLayout keeps each tile\'s instanceId across rebuilds', () => {
+	const a = fixedWidgetLayout(sampleCatalog, stubRegistry);
+	const b = fixedWidgetLayout([...sampleCatalog, { id: 'music', name: 'Music', default: true }], stubRegistry);
+	assert.deepEqual(
+		a.map((i) => i.instanceId),
+		b.slice(0, a.length).map((i) => i.instanceId)
+	);
 });
 
 test('synthesizeFromLegacyPrefs preserves categoryLayout ordering', () => {
@@ -200,4 +227,91 @@ test('findAppInstance returns the matching tile or null', () => {
 	assert.equal(findAppInstance(layout, 'photos').instanceId, 'a');
 	assert.equal(findAppInstance(layout, 'cloud'), null);
 	assert.equal(findAppInstance(null, 'photos'), null);
+});
+
+// ── Newly granted apps (#135) ──
+
+const NOW = Date.parse('2026-11-25T12:00:00Z');
+const appIds = (layout) => layout.map((i) => i.config.appId);
+const recipes = { id: 'recipes', name: 'Recipes', default: true, selfHosted: true };
+
+test('reconcileGrantedApps seeds seenAppIds with the whole catalog, no pills', () => {
+	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry) };
+	const next = reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW });
+	assert.deepEqual(next.seenAppIds.sort(), ['cloud', 'photos', 'vault']);
+	assert.deepEqual(next.newApps, {});
+	assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud']);
+});
+
+test('reconcileGrantedApps returns null once everything is seen and placed', () => {
+	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
+	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { now: NOW }), null);
+	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW }), null);
+});
+
+test('reconcileGrantedApps appends an unseen app with a pill when customization is on', () => {
+	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
+	const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { customizable: true, now: NOW });
+	assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud', 'recipes']);
+	assert.ok(next.seenAppIds.includes('recipes'));
+	assert.equal(next.newApps.recipes, new Date(NOW).toISOString());
+	assert.ok(isNewApp(next.newApps, 'recipes', NOW));
+});
+
+test('reconcileGrantedApps with customization off gives an unseen app a pill and leaves the saved layout alone', () => {
+	// The fixed grid already shows it; the saved layout waits for customization.
+	const saved = addAppInstance([], 'photos', stubRegistry);
+	const prefs = { widgetLayout: saved, seenAppIds: ['photos', 'cloud', 'vault'] };
+	const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { now: NOW });
+	assert.equal('widgetLayout' in next, false);
+	assert.ok(next.seenAppIds.includes('recipes'));
+	assert.ok(isNewApp(next.newApps, 'recipes', NOW));
+});
+
+test('reconcileGrantedApps with customization off works with no saved layout', () => {
+	const next = reconcileGrantedApps({ seenAppIds: ['photos'] }, [sampleCatalog[0], recipes], stubRegistry, { now: NOW });
+	assert.equal('widgetLayout' in next, false);
+	assert.deepEqual(Object.keys(next.newApps), ['recipes']);
+});
+
+test('reconcileGrantedApps marks an unseen default_visible: false app seen but leaves it off the grid', () => {
+	const prefs = { widgetLayout: [], seenAppIds: [] };
+	const next = reconcileGrantedApps(prefs, [{ id: 'vault', name: 'Vault', default: false }], stubRegistry, { customizable: true, now: NOW });
+	assert.deepEqual(next.widgetLayout, []);
+	assert.deepEqual(next.seenAppIds, ['vault']);
+	assert.deepEqual(next.newApps, {});
+});
+
+test('reconcileGrantedApps with customization on leaves a removed app off the grid', () => {
+	const prefs = { widgetLayout: addAppInstance([], 'photos', stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
+	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW }), null);
+});
+
+test('reconcileGrantedApps gives no pill to an app whose access came back', () => {
+	// Access lost: the tile stays in the layout, unrendered. Back: nothing to do.
+	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
+	const without = sampleCatalog.filter((a) => a.id !== 'cloud');
+	assert.equal(reconcileGrantedApps(prefs, without, stubRegistry, { now: NOW }), null);
+	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW }), null);
+});
+
+test('reconcileGrantedApps drops pills older than seven days', () => {
+	const seenAt = new Date(NOW).toISOString();
+	const prefs = {
+		widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry),
+		seenAppIds: ['photos', 'cloud', 'vault'],
+		newApps: { cloud: seenAt }
+	};
+	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { now: NOW + NEW_APP_MS - 1 }), null);
+	const next = reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { now: NOW + NEW_APP_MS });
+	assert.deepEqual(next.newApps, {});
+});
+
+test('isNewApp is false for unknown, unparsable and expired entries', () => {
+	const at = new Date(NOW).toISOString();
+	assert.equal(isNewApp({ recipes: at }, 'recipes', NOW + NEW_APP_MS - 1), true);
+	assert.equal(isNewApp({ recipes: at }, 'recipes', NOW + NEW_APP_MS), false);
+	assert.equal(isNewApp({ recipes: 'garbage' }, 'recipes', NOW), false);
+	assert.equal(isNewApp({}, 'recipes', NOW), false);
+	assert.equal(isNewApp(undefined, 'recipes', NOW), false);
 });

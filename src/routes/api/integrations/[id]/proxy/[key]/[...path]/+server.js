@@ -62,7 +62,7 @@ export async function GET({ cookies, url, params, request, fetch }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) throw error(401, 'Unauthorized');
 
-	const adapter = getAdapter(params.id);
+	const adapter = getAdapter(params.id, user);
 	if (!adapter) throw error(404, 'Unknown integration');
 
 	const handler = adapter.proxy?.[params.key];

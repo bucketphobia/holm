@@ -10,7 +10,8 @@ import { textHtml } from './forge.js';
 //
 // Each user connects with their own Planka API key. Planka only lets admins
 // create keys, so a Planka admin makes one for each user.
-// `groups:` on the Planka app hides its tile, not this integration.
+// `groups:` on the Planka app hides its tile; this integration takes its own
+// (`integrations.planka.groups`).
 //
 // Planka has no search API, so we fetch all cards from all boards and
 // filter by name locally. Card counts are typically small (<500).

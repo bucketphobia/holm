@@ -2,7 +2,7 @@
 
 Everything is in a single `config.yml`, found at `CONFIG_PATH` (default `config.yml` in the working directory; `/app/config.yml` in the image). [`config.minimal.yml`](../config.minimal.yml) is the smallest working config, [`config.example.yml`](../config.example.yml) is an annotated example of everything, [`config.demo.yml`](../config.demo.yml) runs the demo with no sign-in, and the [reference table](#reference) below lists every key.
 
-**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, and the encryption key. A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value) makes every request fail with the reason in the log until it's fixed.
+**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value, a `groups` that isn't a list of names or one name) makes every request fail with the reason in the log until it's fixed.
 
 **Failing closed.** Holm refuses to start, and logs why, when the config is missing or unreadable, isn't valid YAML, names an unset or empty `${VAR}`, when `HOLM_SECRET_KEY` is malformed, or when the data directory isn't writable. That directory holds the database and, without `HOLM_SECRET_KEY`, the key file, so it must be writable even with `database.enabled: false` unless you set `HOLM_SECRET_KEY`. It never falls back to defaults with sign-in off.
 
@@ -99,7 +99,7 @@ apps:
     icon_mono: "si:immich"                 # mono icon for the Monochrome and Muted styles (optional)
     tile_color: "#4250AF"                  # brand tile background (optional)
     self_hosted: true                      # listed in onboarding's services slide
-    default_visible: true                  # placed on a new user's surface
+    default_visible: true                  # on the grid, including an existing person's when they gain it
     on_click: getting_started              # optional: open (default) | getting_started | menu
     app_store:
       ios: "https://apps.apple.com/..."
@@ -123,7 +123,7 @@ Ctrl/⌘-click always opens the app in a new tab. Any other value opens the app,
 
 ### Who sees an app
 
-Give an app `groups:` to show it only to users in at least one of those OIDC groups. An app without `groups` is shown to everyone.
+Give an app `groups:` to show it only to users in at least one of those OIDC groups. An app without `groups` is shown to everyone. One name on its own (`groups: arr`) is a list of one, and `groups: []` still shows the app to everyone; anything else, such as an empty `groups:`, an empty name, a number or a mapping, is rejected like bad YAML, with the reason in the log. The same goes for every other `groups:`.
 
 ```yaml
   - id: sonarr
@@ -133,7 +133,7 @@ Give an app `groups:` to show it only to users in at least one of those OIDC gro
     groups: ["arr"]
 ```
 
-The server drops apps a user can't see before the page reaches the browser, so their tiles and URLs never reach it. This covers the app grid only. Integrations aren't covered by `groups:`: every enabled integration is still listed to every signed-in user, with its URL, and anyone can connect it. With auth disabled everyone is a guest with no groups, so every app with `groups:` disappears. Groups come from the provider's `groups` claim (add the `groups` scope; Authentik includes it in `profile`) and are read at login, so a group change applies the next time the user signs in.
+The server drops apps a user can't see before the page reaches the browser, so their tiles and URLs never reach it. Integrations take their own `groups:` ([integrations.md](integrations.md)); an app's never carry over to the integration with the same id. With auth disabled everyone is a guest with no groups, so every app with `groups:` disappears. Groups come from the provider's `groups` claim (add the `groups` scope; Authentik includes it in `profile`) and are read at login, so a group change applies the next time the user signs in.
 
 `admin_only: true` and the `admin_groups` / `admin_usernames` settings are gone. An app that still has `admin_only: true` and no `groups` is hidden from everyone, with a warning in the log; replace it with something like `groups: ["admins"]`.
 
@@ -213,7 +213,7 @@ Direct URLs also work: `"https://cdn.example.com/icon.svg"`.
 
 Onboarding shows only with `auth.enabled: true`. Without `slides`, it plays `welcome` then `services`.
 
-Onboarding uses a composable `slides` array. Each slide has a `type` — built-in types (`welcome`, `services`) have special behavior, while `privacy`, `security`, `password`, and `list` all render through a generic list engine with per-type defaults.
+Onboarding uses a composable `slides` array. Each slide has a `type`. The built-in types (`welcome`, `services`) have special behavior, while `privacy`, `security`, `password`, and `list` all render through a generic list engine with per-type defaults.
 
 ```yaml
 onboarding:
@@ -241,7 +241,7 @@ onboarding:
       footer: "Thanks for being here"
 ```
 
-All list-based types (`privacy`, `security`, `password`, `list`) support: `icon`, `title`, `subtitle`, `items`, `footer`, `list_icon`. Items auto-detect format: `{text}` renders with bold markdown, `{title, desc}` renders as **title** — desc. Both formats can coexist in one slide.
+All list-based types (`privacy`, `security`, `password`, `list`) support: `icon`, `title`, `subtitle`, `items`, `footer`, `list_icon`. Items auto-detect format: `{text}` renders with bold markdown, `{title, desc}` renders the title in bold, then a dash and the description. Both formats can coexist in one slide.
 
 **Password slide:** `password` asks a new user to replace the password they were given. It shows only when auth is on, `auth.password_change_url` is set and the user has not confirmed yet; it is never added on its own, so list it to use it. Under the list it adds a "Change password" button that opens `password_change_url` in a new tab, and "Done, continue" unlocks once that tab has been opened. Listing it also turns on a standalone version for users who are already onboarded.
 
@@ -354,7 +354,7 @@ wallpapers:
   # resize: "http://imgproxy:8080/insecure/rs:fit:{width}/plain/local:///{file}@webp"
 ```
 
-Users still pick wallpapers by number in Configure → Appearance, and the daily rotation runs through the whole set. Extensions match in any case (`.JPG` too). A photo added to the folder shows up on the next page load, with no restart. Folder images are served by their number in the sorted list, never by a filename from the request. Hidden files, subfolders and symlinks are skipped. Adding or removing files renumbers the ones after them. Wallpaper URLs carry a version that changes whenever the folder's files or any `wallpapers` setting do, so browsers fetch fresh images instead of ones cached under the same number. To replace an image, give the new one a new name: overwriting a file under the same name keeps the old one in browsers for up to a week. If someone's pick runs past the end of a smaller set, they get the wallpaper of the day.
+Users still pick wallpapers by number in Configure → Appearance, and the daily rotation runs through the whole set. Extensions match in any case (`.JPG` too). A photo added to the folder shows up on the next page load, with no restart. Folder images are served by their number in the sorted list, never by a filename from the request. Hidden files, subfolders and symlinks are skipped. Adding or removing files renumbers the ones after them. Wallpaper URLs carry a version that changes whenever the folder's files or any `wallpapers` setting do, so browsers fetch fresh images instead of ones cached under the same number. To replace an image, give the new one a new name: overwriting a file under the same name keeps the old one in browsers for up to a week. If someone's pick runs past the end of a smaller set, they get the wallpaper of the day. The day is the server's: the wallpaper of the day changes at the server's midnight, and an open dashboard moves to the new one on its own.
 
 Holm serves only JPEG, PNG, WebP and AVIF, up to 25 MB each, with `X-Content-Type-Options: nosniff`. It checks the type the server sends for `url` images and the extension for folder images. Anything else, including SVG, gets a 404.
 
@@ -400,7 +400,9 @@ Holm checks `wallpapers` when it loads the config, like `search.on_focus`. Any o
 
 Users connect integrations with their own credentials, encrypted at rest with AES-256-GCM. Set `HOLM_SECRET_KEY` (32 bytes, hex or base64: `openssl rand -hex 32`) in production. Without it, Holm generates `.integrations-key` in the same directory as the database, so anyone with a copy of the data directory also has the key. The same key signs sessions, so changing it signs everyone out.
 
-For the list of supported apps, how users connect and how to add a new integration, see [integrations.md](integrations.md).
+**Your own integrations.** `integrations_dir` names a folder, relative to `config.yml`, whose `.js` and `.mjs` files Holm loads at start as integrations of your own, with no rebuild. Each is checked like a built-in one and skipped, with the reason in the log, when it doesn't fit or its `id` is already taken: a file can add an integration, never replace one. It is enabled under `integrations:` like any other, and its card in Configure is marked **Custom**. The folder is ignored when `database.enabled` is `false`. A file there runs inside Holm and can read every user's stored keys, so only load code you wrote or have read. With Docker, mount it next to the config (`./integrations:/app/integrations:ro`).
+
+For the list of supported apps, how users connect and how to write an integration, see [integrations.md](integrations.md).
 
 ## Embedding Holm in another page
 
@@ -431,21 +433,25 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `branding.show_footer` | bool | `true` | yes | Footer with the brand name and register / privacy links |
 | `auth.enabled` | bool | `false` | yes | `false` = every visitor is the same Guest with no groups |
 | `auth.oidc.issuer` / `client_id` / `client_secret` / `scopes` / `redirect_base` | string | none (`scopes`: `openid profile`) | restart | Endpoints are discovered from the issuer |
-| `auth.password_change_url` | URL | none | yes | Adds "Change password" to the user menu; also the target of the `password` onboarding slide |
+| `auth.password_change_url` | URL | none | yes | Adds "Change password" to Configure → Profile (to the Settings menu when `customization` is off); also the target of the `password` onboarding slide |
 | `auth.registration.enabled` / `url` | bool / URL | `false` | yes | A "Register" link on the sign-in screen, when both are set |
 | `database.enabled` | bool | `true` | restart | `false` = preferences in each browser only, integrations off |
 | `database.path` | path | `./data/holm.db` | restart | `DATABASE_PATH` wins |
-| `customization.enabled` | bool | `false` | yes | Without it there is no Configure panel and the grid is fixed |
+| `customization.enabled` | bool | `false` | yes | Without it there is no Configure panel and the grid is fixed: it shows every `default_visible` app the person can see, in config order, so an app added to config or a group they join later gets a tile and one they lose goes. With it, each person's grid is the one they arranged, and an app they gain later is added at the end, unless they removed it themselves. Either way, an app someone gains gets a New pill until they first open it, for up to 7 days. A grid arranged before customization was turned off is kept and comes back when it is turned on |
 | `apps[]` | list | `[]` | yes | Fields under [Apps](#apps): `id`, `name`, `url`, `icon`, `icon_mono`, `tile_color`, `self_hosted`, `default_visible`, `on_click`, `groups`, `tags` (shown on search results), `app_store`, `browser_extension`, `setup_guide`, `health` ([App health](#app-health)) |
 | `health.source` / `url` / `api_key` / `every` / `page` | | none; `every` `60s` | yes | Where tile health comes from: `kener`, `uptime_kuma`, `gatus`, `cachet` or `http`. Any bad value, or an app with both `monitor` and `url`, is rejected like bad YAML. See [App health](#app-health) |
 | `search.enabled` / `url` / `param` / `name` / `icon` | | on, Google, `q` when the block is missing | yes | The fallback web search. A `search:` block needs `enabled: true` |
 | `search.on_focus` | `top` \| `in_place` | `top` | yes | Where the bar goes when it opens on desktop: slides up toward the top, or stays put. The default for everyone; each person can override it in Configure → Widgets → Search. Phones always pin it above the keyboard. Any other value is rejected like bad YAML, with the reason in the log |
-| `search.transparency` | `theme` \| `solid` | `theme` | yes | How see-through the bar and its results are. `theme` follows Configure → Appearance → Glass on every theme; `solid` keeps the bar solid whatever Glass says. The default for everyone; each person can override it in Configure → Widgets → Search. Any other value is rejected like bad YAML |
+| `search.transparency` | `theme` \| `solid` | `theme` | yes | How see-through the bar and its results are. `theme` follows Configure → Appearance → Transparency on every theme; `solid` keeps the bar solid whatever Transparency says. The default for everyone; each person can override it in Configure → Widgets → Search. Any other value is rejected like bad YAML |
 | `search.hints` | `rotating` \| `still` | `rotating` | yes | The hints in the empty bar: typed out in turn, or the first one kept still. The default for everyone; each person can override it in Configure → Widgets → Search → Hints. Any other value is rejected like bad YAML |
 | `integrations.<id>.enabled` | bool | on when the block exists | yes | `false` hides it; so does leaving the block out |
+| `integrations.<id>.groups` | list or name | everyone | yes | Only these OIDC groups get it: listed, connected, searched, in widgets. Not taken from the app with the same id. See [integrations.md](integrations.md) |
 | `integrations.<id>.name` / `shortcut` / `tip` | string | adapter's | yes | Display name, `!scope`, a hint on the connect card |
 | `integrations.<id>.default_url` | URL | none | yes | Pins the server URL for every user. Set it for every integration |
-| `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders and upcoming events |
+| `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders |
+| `integrations_dir` | path | none | restart | A folder of your own integration files, relative to `config.yml`; off without the database. See [Integration credentials](#integration-credentials) and [integrations.md](integrations.md#adding-an-integration) |
+| `integrations.plane.default_workspace` | string | none | yes | Pins the workspace for every user: their Plane form shows it as "Set by your administrator" |
+| `integrations.invidious.open_url` / `region` / `language` | URL / string / string | none | yes | Where videos open, the two-letter country and the language YouTube answers for. See [integrations.md](integrations.md#enabling-an-integration-operator) |
 | `integrations.planka.cache_ttl` | seconds | `300` | yes | How long Planka cards are cached per user |
 | `integrations.vikunja.cache_ttl` | seconds | `300` | yes | How long the Inbox and project names are cached per user |
 | `wallpapers.enabled` | bool | `false` | yes | Wallpaper picker and daily rotation |
@@ -455,9 +461,9 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `wallpapers.resize` | URL template \| `wsrv` \| `none` | `wsrv` for the built-in set, else `none` | yes | A resizer with `{width}` and `{url}` (or `{file}` with `path`); `wsrv` is the public wsrv.nl, `url` only. Holm serves the original when it fails |
 | `weather.enabled` | bool | `false` | yes | Users set their own location |
 | `onboarding.enabled` / `welcome_text` / `services` / `slides` | | off | yes | Needs `auth.enabled: true`. See [Onboarding](#onboarding) |
-| `onboarding.groups` / `privacy.groups` / `changelog.groups` | list | everyone | yes | Only these OIDC groups see it. See [Groups](#groups-for-onboarding-privacy-and-whats-new) |
+| `onboarding.groups` / `privacy.groups` / `changelog.groups` | list or name | everyone | yes | Only these OIDC groups see it. See [Groups](#groups-for-onboarding-privacy-and-whats-new) |
 | `privacy.enabled` / `last_updated` / `file` / `sections` | | off | yes | `file` is relative to `config.yml` |
 | `security.frame_ancestors` | list of origins | none | yes | Pages allowed to show Holm in a frame. See [Embedding](#embedding-holm-in-another-page) |
 | `tips.*` | | | | Accepted, no effect in this release |
 | `changelog.enabled` | bool | `true` | yes | The "What's new" dialog after an update |
-| `update_check.enabled` / `groups` | bool / list | `true` / everyone | yes | Asks GitHub every 6 hours for a newer release and shows it in Configure. See [Update notice](#update-notice) |
+| `update_check.enabled` / `groups` | bool / list or name | `true` / everyone | yes | Asks GitHub every 6 hours for a newer release and shows it in Configure. See [Update notice](#update-notice) |
