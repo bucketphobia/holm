@@ -7,13 +7,13 @@
   <img src="https://img.shields.io/badge/license-MIT-f5b942" alt="MIT licence">
 </p>
 
-![Holm dashboard](docs/screenshots/dashboard.jpg)
+![Holm's start page: the weather and date over the clock, the search bar with the apps under it, and the wallpaper's photo credit at the foot](docs/screenshots/dashboard.jpg)
 
 Most self-hosted dashboards are built by one admin, for one admin. Holm is for the *rest* of your household, team or friends: the people who use your server but will never edit a YAML file. They sign in through your existing SSO, get walked through the apps you run, and arrange their own surface without touching anyone else's.
 
 ### For everyone in the house, or the team
 
-<img src="docs/screenshots/first-visit.gif" width="100%" alt="Ana's first visit: the welcome, the apps Ana was given, how the house keeps Ana's data private and three tips for staying safe; then Ana's start page, Immich's setup guide, and Configure, where the theme goes light, the glass solid and the wallpaper changes">
+<img src="docs/screenshots/first-visit.gif" width="100%" alt="Ana's first visit: the welcome, the apps Ana was given, how the house keeps Ana's data private and three tips for staying safe; then Ana's start page, Immich's setup guide, and Configure, where the theme goes light, the transparency solid and the wallpaper changes">
 <sub>A first visit that's already set up, then a page to make your own</sub>
 
 ### Like Raycast, for the apps you host
@@ -34,14 +34,14 @@ More screenshots: [docs/screenshots](docs/screenshots/README.md).
 
 - **Multi-user from the start.** Every person has their own layout, theme and bookmarks, stored server-side and synced across devices. You curate the catalog; they pick from it.
 - **Uses the login you already have.** OIDC with Authelia, Authentik, Keycloak, Zitadel or any provider. Give an app `groups:` and only those groups see it.
-- **Each person's own page.** App grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / monochrome / muted). 375 Unsplash photos as wallpapers, each credited to its photographer, or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily. Brand tiles, Dashboard Icons and Simple Icons, custom mono icons.
+- **Each person's own page.** The clock on top, with an optional greeting, then the search and the app grid, placed at the top, center or bottom of the page. Bookmarks, theme (dynamic / dark / light), transparency (clear / frosted / solid) and icon style (colored / monochrome / muted). 375 Unsplash photos as wallpapers, each credited to its photographer at the page's foot (the credit can be turned off), or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily. Brand tiles, Dashboard Icons and Simple Icons, custom mono icons.
 - **A launcher, not just a grid.** Type anywhere (or `⌘K` / `Ctrl+K`) to find apps and run commands: frecency ranking, `!photos`-style scopes, `!settings` / `!theme` / `!wall` commands, instant answers for maths (`12*(3+4)`), unit conversions (`5 km in mi`, or just `72f`) and time zones (`3pm ist in london`), and `/?q=` and OpenSearch so it can be your browser's search engine.
 - **Search inside your apps.** One query for "summer" finds a calendar event, a film in Jellyfin, music and photos, each searched with the user's own login and per-user encrypted credentials ([supported apps](#supported-apps)). Their own apps' results come first, with a **Top hit** when one title clearly wins. YouTube, articles and photos stay small: a row, a few titles or one line, and what's cut waits under **More for …**. A refused key says so, with a way to Configure.
-- **Details without leaving Holm.** Open a result for its details, laid out for what it is: a film to play, a document to download (⌘D), a task with its checklist, an article to read. A Vikunja task's checklist ticks from Holm and is saved back to Vikunja. A document shows a drawn page for its file type, never the file, with Download beside Open.
+- **Details without leaving Holm.** Open a result for its details, laid out for what it is: a film to play, a document to download (⌘D), a task with its checklist, an article to read. A Vikunja task's checklist ticks from Holm and is saved back to Vikunja. A document shows a drawn page for its file type, never the file, with Download beside Open. A Navidrome album or playlist lists its songs; with the player on, a click on one plays from there in a small player at the bottom of the page.
 - **Requests.** With Seerr connected, films and shows that aren't on the media server yet can be requested right from the results, as that person. Titles already there play in Jellyfin or Plex.
 - **Onboarding for non-technical people.** Someone's first visit is already set up: a welcome, the apps they've been given, and a guide for each. Welcome slides, per-app setup guides with App Store / Play links, and a Markdown privacy policy.
 - **Weather** (Open-Meteo) and a configurable fallback search engine.
-- **Keeps people up to date.** A "What's new" dialog after each upgrade, and a notice in Configure when a newer release is out.
+- **Keeps people up to date.** A "What's new" dialog after each upgrade, and a red dot on Settings when a newer release is out; Configure's About tab names it and shows its notes.
 - **Installable PWA.** On phones the search docks above the keyboard.
 - **One YAML file.** No admin UI to keep in sync, and branding and fonts are set there too. Apps, branding and most settings reload on save; OIDC, database and key settings, and the folder of custom integrations, need a restart.
 - **Small and private.** A single container (amd64 / arm64) with built-in SQLite, so there's no separate database to run. No telemetry. A few features reach public services; [docs/privacy.md](docs/privacy.md) lists them.

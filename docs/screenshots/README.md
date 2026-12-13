@@ -8,12 +8,12 @@ Every shot is the whole window at a 14-inch MacBook Pro's size (1512×982), and 
 <img src="groups-ana.jpg" width="100%" alt="Ana's start page on the same Holm: Ana isn't in the media group, so Jellyfin and Seerr aren't there">
 <sub>Sam is in the media group, Ana isn't: Ana's page leaves those apps out</sub>
 
-<img src="configure.jpg" width="100%" alt="Configure: theme, glass, icon style and wallpaper">
+<img src="configure.jpg" width="100%" alt="Configure, Appearance: theme, transparency and icon style, the page position, and the wallpaper picker">
 <sub>Each person picks their theme and wallpaper</sub>
 
 <img src="looks-dark.jpg" width="100%" alt="The start page dark and frosted, with colored icons over a wallpaper">
-<img src="looks-light.jpg" width="100%" alt="The same page light and solid, with white icons">
-<sub>Theme, glass, icons and wallpaper are each person's own</sub>
+<img src="looks-light.jpg" width="100%" alt="The same page light and solid, with monochrome icons">
+<sub>Theme, transparency, icons and wallpaper are each person's own</sub>
 
 <img src="mobile.jpg" width="100%" alt="Holm on a phone: the start page and the launcher">
 <sub>On a phone</sub>
@@ -34,6 +34,9 @@ Every shot is the whole window at a 14-inch MacBook Pro's size (1512×982), and 
 
 <img src="document-viewer.jpg" width="100%" alt="A Papra document in the viewer: a drawn PDF page, its tags and dates, Open in Papra and Download">
 <sub>Download a document beside Open</sub>
+
+<img src="album.jpg" width="100%" alt="A Navidrome album open in Holm: its cover, artist, year and length over the numbered songs, and one of them playing in the small player at the bottom middle">
+<sub>Play an album from its page in Holm</sub>
 
 ## Your apps built in, and any other in one file
 

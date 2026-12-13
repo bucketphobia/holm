@@ -433,7 +433,7 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `branding.show_footer` | bool | `true` | yes | Footer with the brand name and register / privacy links |
 | `auth.enabled` | bool | `false` | yes | `false` = every visitor is the same Guest with no groups |
 | `auth.oidc.issuer` / `client_id` / `client_secret` / `scopes` / `redirect_base` | string | none (`scopes`: `openid profile`) | restart | Endpoints are discovered from the issuer |
-| `auth.password_change_url` | URL | none | yes | Adds "Change password" to the user menu; also the target of the `password` onboarding slide |
+| `auth.password_change_url` | URL | none | yes | Adds "Change password" to Configure → Profile (to the Settings menu when `customization` is off); also the target of the `password` onboarding slide |
 | `auth.registration.enabled` / `url` | bool / URL | `false` | yes | A "Register" link on the sign-in screen, when both are set |
 | `database.enabled` | bool | `true` | restart | `false` = preferences in each browser only, integrations off |
 | `database.path` | path | `./data/holm.db` | restart | `DATABASE_PATH` wins |
@@ -442,12 +442,12 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `health.source` / `url` / `api_key` / `every` / `page` | | none; `every` `60s` | yes | Where tile health comes from: `kener`, `uptime_kuma`, `gatus`, `cachet` or `http`. Any bad value, or an app with both `monitor` and `url`, is rejected like bad YAML. See [App health](#app-health) |
 | `search.enabled` / `url` / `param` / `name` / `icon` | | on, Google, `q` when the block is missing | yes | The fallback web search. A `search:` block needs `enabled: true` |
 | `search.on_focus` | `top` \| `in_place` | `top` | yes | Where the bar goes when it opens on desktop: slides up toward the top, or stays put. The default for everyone; each person can override it in Configure → Widgets → Search. Phones always pin it above the keyboard. Any other value is rejected like bad YAML, with the reason in the log |
-| `search.transparency` | `theme` \| `solid` | `theme` | yes | How see-through the bar and its results are. `theme` follows Configure → Appearance → Glass on every theme; `solid` keeps the bar solid whatever Glass says. The default for everyone; each person can override it in Configure → Widgets → Search. Any other value is rejected like bad YAML |
+| `search.transparency` | `theme` \| `solid` | `theme` | yes | How see-through the bar and its results are. `theme` follows Configure → Appearance → Transparency on every theme; `solid` keeps the bar solid whatever Transparency says. The default for everyone; each person can override it in Configure → Widgets → Search. Any other value is rejected like bad YAML |
 | `search.hints` | `rotating` \| `still` | `rotating` | yes | The hints in the empty bar: typed out in turn, or the first one kept still. The default for everyone; each person can override it in Configure → Widgets → Search → Hints. Any other value is rejected like bad YAML |
 | `integrations.<id>.enabled` | bool | on when the block exists | yes | `false` hides it; so does leaving the block out |
 | `integrations.<id>.name` / `shortcut` / `tip` | string | adapter's | yes | Display name, `!scope`, a hint on the connect card |
 | `integrations.<id>.default_url` | URL | none | yes | Pins the server URL for every user. Set it for every integration |
-| `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders and upcoming events |
+| `integrations.<id>.surfaces.search` / `widgets` | bool | `true` / `false` | yes | Widgets so far: Navidrome's player, the Calendar's reminders |
 | `integrations_dir` | path | none | restart | A folder of your own integration files, relative to `config.yml`; off without the database. See [Integration credentials](#integration-credentials) and [integrations.md](integrations.md#adding-an-integration) |
 | `integrations.plane.default_workspace` | string | none | yes | Pins the workspace for every user: their Plane form shows it as "Set by your administrator" |
 | `integrations.invidious.open_url` / `region` / `language` | URL / string / string | none | yes | Where videos open, the two-letter country and the language YouTube answers for. See [integrations.md](integrations.md#enabling-an-integration-operator) |
