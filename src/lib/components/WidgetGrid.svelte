@@ -157,10 +157,12 @@
 		});
 	});
 
-	// Apps the user's groups gain land on the grid with a New pill. Runs once
-	// the layout exists, against config apps only: bookmarks are the user's own.
+	// Apps the user's groups gain get a New pill, and with customization on a
+	// tile at the end of the saved layout once it exists. Config apps only:
+	// bookmarks are the user's own.
 	$effect(() => {
-		if (!browser || !Array.isArray($prefs.widgetLayout) || configApps.length === 0) return;
+		if (!browser || configApps.length === 0) return;
+		if (customizationEnabled && !Array.isArray($prefs.widgetLayout)) return;
 		const apps = configApps;
 		untrack(() => {
 			const next = reconcileGrantedApps($prefs, apps, registry, { customizable: customizationEnabled });

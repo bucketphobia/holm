@@ -237,7 +237,7 @@ const recipes = { id: 'recipes', name: 'Recipes', default: true, selfHosted: tru
 
 test('reconcileGrantedApps seeds seenAppIds with the whole catalog, no pills', () => {
 	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry) };
-	const next = reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { now: NOW });
+	const next = reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW });
 	assert.deepEqual(next.seenAppIds.sort(), ['cloud', 'photos', 'vault']);
 	assert.deepEqual(next.newApps, {});
 	assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud']);
@@ -249,30 +249,36 @@ test('reconcileGrantedApps returns null once everything is seen and placed', () 
 	assert.equal(reconcileGrantedApps(prefs, sampleCatalog, stubRegistry, { customizable: true, now: NOW }), null);
 });
 
-for (const customizable of [false, true]) {
-	test(`reconcileGrantedApps appends an unseen app with a pill (customization ${customizable ? 'on' : 'off'})`, () => {
-		const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
-		const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { customizable, now: NOW });
-		assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud', 'recipes']);
-		assert.ok(next.seenAppIds.includes('recipes'));
-		assert.equal(next.newApps.recipes, new Date(NOW).toISOString());
-		assert.ok(isNewApp(next.newApps, 'recipes', NOW));
-	});
-}
+test('reconcileGrantedApps appends an unseen app with a pill when customization is on', () => {
+	const prefs = { widgetLayout: defaultWidgetLayout(sampleCatalog, stubRegistry), seenAppIds: ['photos', 'cloud', 'vault'] };
+	const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { customizable: true, now: NOW });
+	assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud', 'recipes']);
+	assert.ok(next.seenAppIds.includes('recipes'));
+	assert.equal(next.newApps.recipes, new Date(NOW).toISOString());
+	assert.ok(isNewApp(next.newApps, 'recipes', NOW));
+});
+
+test('reconcileGrantedApps with customization off gives an unseen app a pill and leaves the saved layout alone', () => {
+	// The fixed grid already shows it; the saved layout waits for customization.
+	const saved = addAppInstance([], 'photos', stubRegistry);
+	const prefs = { widgetLayout: saved, seenAppIds: ['photos', 'cloud', 'vault'] };
+	const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { now: NOW });
+	assert.equal('widgetLayout' in next, false);
+	assert.ok(next.seenAppIds.includes('recipes'));
+	assert.ok(isNewApp(next.newApps, 'recipes', NOW));
+});
+
+test('reconcileGrantedApps with customization off works with no saved layout', () => {
+	const next = reconcileGrantedApps({ seenAppIds: ['photos'] }, [sampleCatalog[0], recipes], stubRegistry, { now: NOW });
+	assert.equal('widgetLayout' in next, false);
+	assert.deepEqual(Object.keys(next.newApps), ['recipes']);
+});
 
 test('reconcileGrantedApps marks an unseen default_visible: false app seen but leaves it off the grid', () => {
 	const prefs = { widgetLayout: [], seenAppIds: [] };
-	const next = reconcileGrantedApps(prefs, [{ id: 'vault', name: 'Vault', default: false }], stubRegistry, { now: NOW });
+	const next = reconcileGrantedApps(prefs, [{ id: 'vault', name: 'Vault', default: false }], stubRegistry, { customizable: true, now: NOW });
 	assert.deepEqual(next.widgetLayout, []);
 	assert.deepEqual(next.seenAppIds, ['vault']);
-	assert.deepEqual(next.newApps, {});
-});
-
-test('reconcileGrantedApps with customization off appends seen apps that have no tile, without a pill', () => {
-	// Granted before this change: seeded as seen, never placed.
-	const prefs = { widgetLayout: addAppInstance([], 'photos', stubRegistry) };
-	const next = reconcileGrantedApps(prefs, [...sampleCatalog, recipes], stubRegistry, { now: NOW });
-	assert.deepEqual(appIds(next.widgetLayout), ['photos', 'cloud', 'recipes']);
 	assert.deepEqual(next.newApps, {});
 });
 
