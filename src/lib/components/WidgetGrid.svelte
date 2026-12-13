@@ -13,6 +13,7 @@
 	import { registry, getRegistryEntry, WIDGET_TYPES } from '$lib/widgets/registry.js';
 	import {
 		defaultWidgetLayout,
+		fixedWidgetLayout,
 		synthesizeFromLegacyPrefs,
 		updateLayoutPositions,
 		removeInstance,
@@ -112,13 +113,21 @@
 		return out;
 	});
 
-	const widgetLayout = $derived(Array.isArray($prefs.widgetLayout) ? $prefs.widgetLayout : null);
+	// With customization off the grid follows the catalog, so an app the viewer
+	// gains later shows up. A saved layout is kept, untouched, for when
+	// customization is turned back on.
+	const widgetLayout = $derived.by(() => {
+		if (!customizationEnabled) return fixedWidgetLayout(catalog, registry);
+		return Array.isArray($prefs.widgetLayout) ? $prefs.widgetLayout : null;
+	});
 
 	// Lazy migration: synthesize from legacy prefs on first mount when the user
 	// has no widgetLayout. Strips obsolete keys so they don't get re-synced.
+	// Skipped with customization off, so the layout is first saved from the
+	// apps the viewer has when customization is on.
 	let migrated = $state(false);
 	$effect(() => {
-		if (!browser || migrated) return;
+		if (!browser || migrated || !customizationEnabled) return;
 		if (Array.isArray($prefs.widgetLayout)) {
 			migrated = true;
 			return;
@@ -430,7 +439,8 @@
 	}
 
 	function saveLayoutFromGrid() {
-		if (!grid) return;
+		// The fixed grid's positions are never saved; see widgetLayout.
+		if (!grid || !customizationEnabled) return;
 		const positions = [];
 		for (const el of grid.getGridItems()) {
 			const id = el.getAttribute('gs-id');

@@ -49,6 +49,17 @@ export function defaultWidgetLayout(catalog, registry) {
 	return out;
 }
 
+// The grid when customization is off: the default layout rebuilt from the
+// apps the viewer can see now, so an app they gain later gets a tile. The
+// instanceIds are derived from the appId so a rebuild keeps every tile's
+// identity and GridStack only adds or drops the tiles that changed.
+export function fixedWidgetLayout(catalog, registry) {
+	return defaultWidgetLayout(catalog, registry).map((inst) => ({
+		...inst,
+		instanceId: `fixed-${inst.config.appId}`
+	}));
+}
+
 // Convert legacy prefs (categoryLayout / visibleApps / customApps) into a
 // widgetLayout of one app tile per appId. Categories are dropped on the floor;
 // positions reflow. Deterministic for a given input shape.

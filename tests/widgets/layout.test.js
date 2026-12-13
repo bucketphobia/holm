@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
 	defaultWidgetLayout,
+	fixedWidgetLayout,
 	synthesizeFromLegacyPrefs,
 	findFreeSlot,
 	clamp,
@@ -60,6 +61,29 @@ test('defaultWidgetLayout places default-visible apps that are not self-hosted',
 	// self_hosted only feeds onboarding's services slide; placement is default_visible's job
 	const layout = defaultWidgetLayout([{ id: 'jellyfin', name: 'Jellyfin', default: true, selfHosted: false }], stubRegistry);
 	assert.deepEqual(layout.map((i) => i.config.appId), ['jellyfin']);
+});
+
+test('fixedWidgetLayout follows the apps the viewer has now, in catalog order', () => {
+	// #135: with customization off, an app gained after the first visit gets a
+	// tile, and one the viewer lost goes, whatever layout was saved before.
+	const first = fixedWidgetLayout(sampleCatalog, stubRegistry);
+	assert.deepEqual(first.map((i) => i.config.appId), ['photos', 'cloud']);
+
+	const gained = [sampleCatalog[0], { id: 'music', name: 'Music', default: true }, sampleCatalog[1]];
+	assert.deepEqual(fixedWidgetLayout(gained, stubRegistry).map((i) => i.config.appId), ['photos', 'music', 'cloud']);
+
+	const lost = fixedWidgetLayout([sampleCatalog[1]], stubRegistry);
+	assert.deepEqual(lost.map((i) => i.config.appId), ['cloud']);
+	assert.deepEqual({ x: lost[0].x, y: lost[0].y }, { x: 0, y: 0 });
+});
+
+test('fixedWidgetLayout keeps each tile\'s instanceId across rebuilds', () => {
+	const a = fixedWidgetLayout(sampleCatalog, stubRegistry);
+	const b = fixedWidgetLayout([...sampleCatalog, { id: 'music', name: 'Music', default: true }], stubRegistry);
+	assert.deepEqual(
+		a.map((i) => i.instanceId),
+		b.slice(0, a.length).map((i) => i.instanceId)
+	);
 });
 
 test('synthesizeFromLegacyPrefs preserves categoryLayout ordering', () => {
