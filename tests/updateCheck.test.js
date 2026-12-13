@@ -4,21 +4,29 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { latestRelease, checkSettled, updateFor, resetUpdateCheck } from '../src/lib/server/updateCheck.js';
+import { latestRelease, checkSettled, updateFor, newerReleases, resetUpdateCheck } from '../src/lib/server/updateCheck.js';
 import { canSeeSection } from '../src/lib/server/appAccess.js';
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const release = { tag_name: 'v0.7.0', html_url: 'https://github.com/o/holm/releases/tag/v0.7.0' };
 
-// A fetch that answers `reply` (an object, a status number, or an Error) and counts calls.
-function fakeFetch(reply) {
+const CHANGELOG = '# Changelog\n\n## 0.7.0 — 2026-02-01\n\n- Seven\n\n## 0.6.1 — 2026-01-15\n\n- Six one\n\n## 0.6.0 — 2026-01-01\n\n- Six\n';
+
+// A fetch that answers `reply` (an object, a status number, or an Error) and
+// counts the API calls; the release's CHANGELOG.md answers `changelog`.
+function fakeFetch(reply, changelog = CHANGELOG) {
 	const f = async (url) => {
+		if (url.startsWith('https://raw.githubusercontent.com/')) {
+			f.raw.push(url);
+			return typeof changelog === 'number' ? new Response('', { status: changelog }) : new Response(changelog);
+		}
 		f.calls.push(url);
 		if (reply instanceof Error) throw reply;
 		if (typeof reply === 'number') return new Response('{}', { status: reply });
 		return Response.json(reply);
 	};
 	f.calls = [];
+	f.raw = [];
 	return f;
 }
 
@@ -42,10 +50,23 @@ test('updateFor: a notice only when the release is newer, compared as numbers', 
 	assert.equal(updateFor('0.6.0', null), null);
 });
 
-test('reads tag_name without its v, and html_url', async () => {
+test('reads tag_name without its v, and html_url, and that tag\'s CHANGELOG.md', async () => {
 	const fetch = fakeFetch(release);
-	assert.deepEqual(await check(fetch), { version: '0.7.0', url: release.html_url });
+	assert.deepEqual(await check(fetch), { version: '0.7.0', url: release.html_url, changelog: CHANGELOG });
 	assert.match(fetch.calls[0], /^https:\/\/api\.github\.com\/repos\/[^/]+\/holm\/releases\/latest$/);
+	assert.match(fetch.raw[0], /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/holm\/v0\.7\.0\/CHANGELOG\.md$/);
+});
+
+test('newerReleases: the releases after the running one, up to the latest', async () => {
+	await check(fakeFetch(release));
+	assert.deepEqual(newerReleases('0.6.0').map((r) => r.version), ['0.7.0', '0.6.1']);
+	assert.deepEqual(newerReleases('0.7.0'), []);
+});
+
+test('no changelog still gives the notice, with no releases', async () => {
+	await check(fakeFetch(release, 404));
+	assert.equal(latestRelease({ now: 1 }).version, '0.7.0');
+	assert.deepEqual(newerReleases('0.6.0'), []);
 });
 
 test('a page load never waits: the first one gets nothing, later ones the result', async () => {

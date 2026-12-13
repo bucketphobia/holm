@@ -91,4 +91,7 @@
 		{/if}
 	{/if}
 </div>
-<div class="fixed inset-0 -z-10 pointer-events-none" style="background: linear-gradient(to right, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0.5) 50%, rgba(0,0,0,0.35) 100%);"></div>
+<!-- A soft dark fade at the top, under the clock, and at the bottom, under
+     the dock and the footer, so white text reads on a pale photo too; the
+     middle stays lightly tinted, so the photo itself shows. -->
+<div class="fixed inset-0 -z-10 pointer-events-none [background:var(--wallpaper-scrim)]"></div>

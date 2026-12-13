@@ -10,6 +10,8 @@
 	const passwordChangeUrl = siteConfig?.auth?.password_change_url;
 	const brandName = siteConfig?.branding?.name || 'Holm';
 	const brandLogo = siteConfig?.branding?.logo;
+	// A logo that fails to load gives way to Holm's own mark.
+	let logoBroken = $state(false);
 
 	let wallpaperUrl = $state('');
 	let wallpaperLoaded = $state(false);
@@ -54,18 +56,18 @@
 		</div>
 		<div class="fixed inset-0 -z-10 pointer-events-none backdrop-blur-[6px] login-overlay"></div>
 
-		<div class="glass-card menu-surface rounded-2xl p-8 w-full max-w-[360px] text-center shadow-theme animate-modal-enter">
-			{#if brandLogo}
-				<img src={brandLogo} alt="" class="w-12 h-12 mx-auto mb-4" />
+		<div class="glass-card menu-surface rounded-xl p-8 w-full max-w-[360px] text-center shadow-theme animate-modal-enter">
+			{#if brandLogo && !logoBroken}
+				<img src={brandLogo} alt="" class="w-12 h-12 mx-auto mb-4" onerror={() => (logoBroken = true)} />
 			{:else}
 				<svg viewBox="4 4 24 24" class="w-12 h-12 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg">
 					<circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
 					<circle cx="16" cy="16" r="3" fill="currentColor"/>
 				</svg>
 			{/if}
-			<span class="text-label font-medium text-content-muted mb-3 block">{brandName}</span>
-			<h2 class="text-display font-semibold mb-2">Change password</h2>
-			<p class="text-content-muted text-body mb-6">
+			<span class="text-sm font-medium text-content-muted mb-3 block">{brandName}</span>
+			<h2 class="text-2xl font-semibold mb-2">Change password</h2>
+			<p class="text-content-muted text-sm mb-6">
 				Change your default password to something only you know. It opens in a new tab; come back here when you're done.
 			</p>
 
@@ -75,11 +77,11 @@
 				rel="noopener noreferrer"
 				onclick={() => opened = true}
 				style="border: none;"
-				class="block w-full py-3 px-4 rounded-[10px] text-body font-medium font-mono text-center no-underline cursor-pointer transition-[opacity,background] duration-200 login-btn mb-2"
+				class="block w-full py-3 px-4 rounded-md text-sm font-medium font-mono text-center no-underline cursor-pointer transition-[opacity,background] duration-200 login-btn mb-2"
 			>Change password</a>
 
 			<button
-				class="w-full py-3 px-4 rounded-[10px] text-body font-medium font-mono cursor-pointer transition-colors duration-200 bg-surface-card-strong text-content border border-border-card mt-3 hover:bg-surface-card-strong disabled:opacity-40 disabled:cursor-default"
+				class="w-full py-3 px-4 rounded-md text-sm font-medium font-mono cursor-pointer transition-colors duration-200 bg-surface-card-strong text-content border border-border-card mt-3 hover:bg-surface-card-strong disabled:opacity-40 disabled:cursor-default"
 				disabled={!opened}
 				onclick={handleChanged}
 			>Done, continue</button>

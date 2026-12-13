@@ -232,7 +232,7 @@
 		height: 48px;
 		padding: 0 6px 0 4px;
 		box-sizing: border-box;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
 	/* A pill at the bottom middle. Centred with margins, not a transform:
@@ -247,7 +247,7 @@
 		bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
 		width: min(300px, calc(100vw - 24px));
 	}
-	/* Phones: level with the corner cards, above the account button. */
+	/* Phones: level with the corner cards, clear of the footer's two lines. */
 	@media (max-width: 767px) {
 		.mini-player-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
 	}
@@ -263,7 +263,7 @@
 		align-items: center;
 		gap: 10px;
 		padding: 10px 0 6px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
 	.mini-player-volume input {
@@ -273,7 +273,7 @@
 		height: 60px;
 		margin: 4px 0;
 		appearance: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: linear-gradient(to top, var(--color-content) var(--fill), color-mix(in srgb, var(--color-content) 18%, transparent) var(--fill));
 		cursor: pointer;
 	}
@@ -281,7 +281,7 @@
 		appearance: none;
 		width: 14px;
 		height: 14px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--color-content);
 	}
 	.mini-player-volume input::-moz-range-track { background: transparent; }
@@ -289,16 +289,16 @@
 		width: 14px;
 		height: 14px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--color-content);
 	}
-	.mini-player-volume-num { font-size: var(--text-caption); color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
+	.mini-player-volume-num { font-size: var(--text-xs); color: var(--color-content-dim); font-variant-numeric: tabular-nums; }
 	.mini-player-art { position: relative; width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; }
 	.mini-player-cover {
 		position: relative;
 		width: 34px;
 		height: 34px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		overflow: hidden;
 		display: grid;
 		place-items: center;
@@ -315,8 +315,8 @@
 	.mini-player-title,
 	.mini-player-sub,
 	.mini-player-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.mini-player-title { font-size: var(--text-body); font-weight: 600; color: var(--color-content); }
-	.mini-player-sub { font-size: var(--text-caption); color: var(--color-content-dim); margin-top: 1px; }
+	.mini-player-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); }
+	.mini-player-sub { font-size: var(--text-xs); color: var(--color-content-dim); margin-top: 1px; }
 	/* Artist · time on one line: the artist gives way, the time doesn't. */
 	.mini-player-sub:not(.is-error) { display: flex; gap: 5px; }
 	.mini-player-sub.is-error { color: var(--color-content-muted); }
@@ -328,7 +328,7 @@
 		display: grid;
 		place-items: center;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--color-content);
 		cursor: pointer;

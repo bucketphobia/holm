@@ -1,11 +1,13 @@
 import { json } from '@sveltejs/kit';
 import { getSessionUser } from '$lib/server/session.js';
-import { getAuth, getChangelogConfig } from '$lib/server/config.js';
+import { getAuth, getChangelogConfig, canSeeUpdate } from '$lib/server/config.js';
 import { getChangelogSeen, setChangelogSeen, isKnownUser, isDatabaseEnabled } from '$lib/server/db.js';
-import { version, releases } from '$lib/server/changelog.js';
-import { changelogFor } from '$lib/changelog.js';
+import { version, releases, render } from '$lib/server/changelog.js';
+import { newerReleases } from '$lib/server/updateCheck.js';
+import { changelogFor, compareVersions } from '$lib/changelog.js';
 
 // GET /api/changelog?seen=   → { version, show, releases, store }
+// GET /api/changelog?all     → { version, enabled, releases, newer }
 // Whether this user should see "What's new", and the releases since the
 // version they last closed it on. Signed-in users' last version is kept on
 // the server; the shared guest (auth off) and a Holm without a database keep
@@ -15,6 +17,13 @@ export async function GET({ cookies, url }) {
 	const user = getSessionUser(cookies, url);
 	if (!user) return json({ error: 'Unauthorized' }, { status: 401 });
 	const all = await releases();
+	// ?all: every release up to this one, for Configure's About tab, and
+	// those after it up to the latest when the update notice is this user's.
+	// Reading it there records nothing.
+	if (url.searchParams.has('all')) {
+		const newer = canSeeUpdate(user) ? await render(newerReleases(version)) : [];
+		return json({ version, enabled: getChangelogConfig(user).enabled, releases: all.filter((r) => compareVersions(r.version, version) <= 0), newer });
+	}
 
 	const local = !getAuth().enabled || !(await isDatabaseEnabled());
 	const seenParam = url.searchParams.get('seen');

@@ -87,7 +87,7 @@ What Holm deliberately leaves out: server stats, container health, uptime widget
 ## Features
 
 - Per-user app grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / white / grayed)
-- 326 wallpapers or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily
+- 375 Unsplash photos as wallpapers, each credited to its photographer, or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily
 - Brand tiles, Dashboard Icons and Simple Icons, custom mono icons
 - Launcher: frecency ranking, `!photos`-style scopes, `!settings` / `!theme` / `!wall` commands, instant answers for maths (`12*(3+4)`), unit conversions (`5 km in mi`, or just `72f`) and time zones (`3pm ist in london`), `/?q=` and OpenSearch so it can be your browser's search engine
 - Search inside your apps with per-user encrypted credentials ([supported apps](#supported-apps))
@@ -140,7 +140,7 @@ Holm has no telemetry. These features do talk to public services:
 
 | Feature | Goes to | From |
 |---|---|---|
-| Wallpapers | `wsrv.nl` (resizing) and `gitlab.com` (the wallpaper set), unless `wallpapers.path` or `url` is set | Holm's server |
+| Wallpapers | `wsrv.nl` (resizing) and `images.unsplash.com` (the wallpaper set), unless `wallpapers.path` or `url` is set | Holm's server |
 | `di:` / `si:` / Lucide icons | `cdn.jsdelivr.net`, `cdn.simpleicons.org` | Holm's server, cached a day; visitors' IPs don't reach them |
 | Seerr posters | `image.tmdb.org` | Holm's server |
 | YouTube search (Invidious) | The Invidious server in `integrations.invidious.default_url`, with the query; its thumbnails, which it may fetch from YouTube | Holm's server, only when Invidious is enabled |
@@ -166,4 +166,4 @@ Built with [SvelteKit](https://kit.svelte.dev/), [Tailwind CSS](https://tailwind
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The built-in wallpaper list comes from [Meelio](https://github.com/zainzafar90/meelio) under its MIT license, kept in `src/lib/wallpaperSet.js`; the photos are on [Unsplash](https://unsplash.com) under the Unsplash License.

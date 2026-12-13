@@ -207,9 +207,6 @@
 	// under its source, clear of a long title; a model's at the head's
 	// right, as every other view's.
 	const posterButtons = $derived(view === 'cover' && (look === 'poster' || look === 'hero') || look === 'icon');
-	// Over a backdrop the title sits at the head's foot, so they stay under
-	// the chips there even with a pane.
-	const overBackdrop = $derived(!!(backdrop || guess?.backdrop));
 	// A poster cover needs three rows for a pane; fewer sit under its chips.
 	const posterRows = $derived(view === 'cover' && look === 'poster');
 	// A recipe's head scrolls away with its steps, so a short window keeps
@@ -566,19 +563,21 @@
 			</button>
 		{/if}
 		{#if v.play}
-			<button type="button" class="launcher-detail-btn is-open" onmousedown={(e) => e.preventDefault()} onclick={v.play.run}>
+			<button type="button" class="launcher-detail-btn is-play" onmousedown={(e) => e.preventDefault()} onclick={v.play.run}>
 				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
 				<span>{v.play.label}</span>
 			</button>
 		{/if}
 		{#if v.open}
-			<button type="button" class="launcher-detail-btn is-open" onmousedown={(e) => e.preventDefault()} onclick={v.open.run}>
+			<!-- Open in the app is a quiet link button; Enter does the same. Play stays filled. -->
+			<button type="button" class="launcher-detail-btn" class:is-play={v.open.label.startsWith('Play')} onmousedown={(e) => e.preventDefault()} onclick={v.open.run}>
 				{#if v.open.label.startsWith('Play')}<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>{:else}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>{/if}
 				<span>{v.open.label}</span>
 			</button>
 		{/if}
 		{#if v.call}
-			<button type="button" class="launcher-detail-btn" onmousedown={(e) => e.preventDefault()} onclick={v.call.run}>
+			<!-- An event's only action, Join call is the filled one. -->
+			<button type="button" class="launcher-detail-btn" class:is-primary={!v.request && !v.play && !v.open} onmousedown={(e) => e.preventDefault()} onclick={v.call.run}>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></svg>
 				{v.call.label}
 			</button>
@@ -656,7 +655,7 @@
 		{/if}
 		{#if detail.badge}<div class="launcher-error launcher-detail-error">{detail.badge}</div>{/if}
 		<!-- A film or show without a pane keeps its actions with its poster, under the chips. -->
-		{#if posterButtons && (!side || overBackdrop)}{@render actionButtons(detail)}{/if}
+		{#if posterButtons && !side}{@render actionButtons(detail)}{/if}
 	</div>
 {/snippet}
 
@@ -696,9 +695,9 @@
 			     viewer's sit on top of its pane instead). A cover has its art
 			     beside them, an event its day tile, and without a pane the
 			     rows follow the chips. Under it the body:
-			     the art and the text, with a pane of rows on the right. The actions
-			     sit at the head's right, centred on it, or, without a pane, under
-			     a poster's or a recipe's chips; only a viewer's sit in its pane.
+			     the art and the text, with a pane of rows on the right. With a
+			     pane the actions sit at its foot, under the rows; without one at
+			     the head's right, or under a poster's or a recipe's chips.
 			     Only the body's left side scrolls, with a recipe's head in it. -->
 			{#snippet head()}
 				<div class="launcher-detail-head" class:is-beside={view === 'cover' && art || view === 'event' && detail.data?.day} class:has-pane={side}>
@@ -707,8 +706,7 @@
 						<div class="launcher-detail-day surface-1 rounded-lg" aria-hidden="true"><span>{detail.data.day.month}</span><b>{detail.data.day.date}</b><span>{detail.data.day.weekday}</span></div>
 					{/if}
 					{@render lead(blocks, rows, side)}
-					<!-- A pane holds only rows: with one, the buttons sit here too. -->
-					{#if !posterButtons || side && !overBackdrop}{@render actionButtons(detail)}{/if}
+					{#if !posterButtons && !side}{@render actionButtons(detail)}{/if}
 				</div>
 			{/snippet}
 			{#if view !== 'viewer' && !headScrolls}{@render head()}{/if}
@@ -724,7 +722,7 @@
 						{:else if detail.loading}
 							<div class="launcher-detail-text launcher-detail-placeholder" role="status" aria-label="Loading details"><span class="launcher-skeleton-line"></span><span class="launcher-skeleton-line"></span><span class="launcher-skeleton-line is-short"></span></div>
 						{:else if detail.error}
-							<div class="launcher-error">{detail.error}</div>
+							<div class="launcher-error"><span>{detail.error}</span><button type="button" class="launcher-detail-btn" onmousedown={(e) => e.preventDefault()} onclick={detail.retry}>Retry</button></div>
 						{:else if detail.data}
 							<!-- Your own note on a bookmark reads with the text, not the rows. -->
 							{@render blocks.fields({ fields: detail.data.fields?.filter(inBody) })}
@@ -740,7 +738,7 @@
 					<aside class="launcher-detail-side">
 						{#if view === 'viewer'}{@render lead(blocks, rows, side)}{/if}
 						{#if pending}{@render pendingRows(guess.rows || (view === 'viewer' ? 3 : 0))}{:else}{@render blocks.fields({ fields: rows })}{/if}
-						{#if view === 'viewer'}{@render actionButtons(detail)}{/if}
+						{@render actionButtons(detail)}
 					</aside>
 				{/if}
 			</div>
@@ -762,8 +760,11 @@
 					{/each}
 				</div>
 			{:else if section.items.length || section.error || section.skeleton || section.note}
-				<div class="launcher-section" role="group" aria-labelledby={section.label ? `${listId}-${section.id}` : undefined} aria-label={section.label ? undefined : section.note}>
-					{#if section.label}
+				<!-- An app's list of rows has no heading: each row names its app with
+				     the icon and its type on the right, as Spotlight does. -->
+				{@const bare = !!section.integrationId && section.layout === 'list' && !section.error}
+				<div class="launcher-section" class:is-bare={bare} role="group" aria-labelledby={section.label && !bare ? `${listId}-${section.id}` : undefined} aria-label={section.label && !bare ? undefined : section.label || section.note}>
+					{#if section.label && !bare}
 						<div class="launcher-section-label" id="{listId}-{section.id}">
 							{#if section.icon && section.layout !== 'list'}<AppIcon icon={section.icon} name={section.appName} size="w-3.5 h-3.5" iconStyle={section.iconStyle} />{/if}
 							<span>{section.label}</span>
@@ -783,7 +784,16 @@
 					{#each section.layout === 'list' && section.items.some((i) => i.tile) ? [{ layout: 'grid', items: section.items.filter((i) => i.tile) }, { layout: 'list', items: section.items.filter((i) => !i.tile) }].filter((g) => g.items.length) : [{ layout: section.layout, items: section.items }] as group}
 					{@const layout = group.layout}
 						<div class={layout === 'grid' ? 'launcher-grid' : layout === 'poster' ? 'launcher-posters' : layout === 'tracks' ? 'launcher-tracks' : layout === 'video' ? 'launcher-videos' : layout === 'answer' ? 'launcher-answers' : 'launcher-rows'} class:is-wrapped={section.wrap} class:is-sideways={['poster', 'video', 'grid'].includes(layout) && !section.wrap} use:sideways>
-							{#if section.skeleton}
+							{#if section.skeleton && layout === 'list'}
+								<!-- A list app holds its place with three grey rows: an icon, a title and a subtitle. -->
+								{#each [0, 1, 2] as n}
+									<div class="launcher-item is-row is-skeleton" aria-hidden="true">
+										<span class="launcher-icon-box launcher-skeleton-block"></span>
+										<span class="launcher-skeleton-line" style:width="40%"></span>
+										<span class="launcher-skeleton-line" style:width="25%"></span>
+									</div>
+								{/each}
+							{:else if section.skeleton}
 								{#each [0, 1, 2] as n}
 									<div class="launcher-item is-video is-skeleton" aria-hidden="true">
 										<div class="launcher-thumb-wrap launcher-skeleton-block"></div>
@@ -890,6 +900,8 @@
 												<img class="is-loading" use:thumbLoading src={item.thumbnail} alt="" loading="lazy" referrerpolicy="no-referrer" onerror={thumbFailed} />
 											{/if}
 											<svg class="launcher-thumb-fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">{@html resultIcon(item.kind, item.status)}</svg>
+											<!-- A poster with no art names its title on the tile, as a cover would. -->
+											{#if layout === 'poster' && !item.thumbnail}<span class="launcher-poster-blank" aria-hidden="true">{item.title}</span>{/if}
 											{#if item.play}
 												<button
 													type="button"
@@ -952,7 +964,7 @@
 										{#if item.progress}<span class="launcher-progress" class:is-done={item.progress.done === item.progress.total}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg>{item.progress.done}/{item.progress.total} done</span>{/if}
 										{#if item.tags?.length}
 											<span class="launcher-tags">
-												{#each item.tags.slice(0, 3) as tag}<span class="launcher-tag">{tag}</span>{/each}
+												{#each item.tags.slice(0, 2) as tag}<span class="launcher-tag">{tag}</span>{/each}
 											</span>
 										{/if}
 										<!-- Outside .launcher-tags so it still shows on phones. -->

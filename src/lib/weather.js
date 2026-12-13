@@ -18,19 +18,21 @@ function readCache(key) {
 // stay in unrounded Celsius; the pill rounds them in the user's unit.
 export async function fetchWeather(lat, lon) {
 	const c = readCache(WEATHER_CACHE_KEY);
-	if (c?.data?.later && c.lat === lat && c.lon === lon && Date.now() - c.ts < WEATHER_TTL) return c.data;
+	if (c?.data?.later && 'isDay' in c.data && c.lat === lat && c.lon === lon && Date.now() - c.ts < WEATHER_TTL) return c.data;
 	try {
 		const r = await fetch(
-			`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=${LATER_HOURS + 1}&timezone=auto`
+			`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_hours=${LATER_HOURS + 1}&timezone=auto`
 		);
 		const d = await r.json();
 		const data = {
 			temp: d.current.temperature_2m,
 			code: d.current.weather_code,
+			isDay: d.current.is_day !== 0,
 			later: {
 				hours: LATER_HOURS,
 				temp: d.hourly.temperature_2m[LATER_HOURS],
-				code: d.hourly.weather_code[LATER_HOURS]
+				code: d.hourly.weather_code[LATER_HOURS],
+				isDay: d.hourly.is_day[LATER_HOURS] !== 0
 			}
 		};
 		localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), lat, lon, data }));

@@ -40,6 +40,12 @@
 	--color-content: var(--text);
 	--color-content-muted: var(--text-muted);
 	--color-content-dim: var(--text-dim);
+	/* Status text: one colour per meaning, with a darker value on Light so
+	   it holds 4.5:1 there. */
+	--color-warn: var(--warn-text);
+	--color-caution: var(--caution-text);
+	--color-success: var(--success-text);
+	--color-info: var(--info-text);
 	/* Borders */
 	--color-border-card: var(--card-border);
 	--color-border-input: var(--input-border);
@@ -72,10 +78,14 @@
 	--blur-glass: 16px;
 	--blur-hero: 24px;
 
-	/* Shadow scale — generates shadow-{flat,rest,lift,bloom}. */
+	/* Shadow scale — generates shadow-{flat,rest,lift,bloom}, with
+	   shadow-theme on top for dialogs. By elevation: rest for buttons,
+	   lift for menus, popovers and toasts, theme for dialogs. The two lower
+	   steps pair a soft cast shadow with a tight dark one at the edge; it
+	   fades out as the surface rises. */
 	--shadow-flat: 0 0 0 0 transparent;
-	--shadow-rest: 0 4px 12px -4px var(--shadow);
-	--shadow-lift: 0 12px 32px -10px var(--shadow), inset 0 1px 0 var(--shadow-inset-hi);
+	--shadow-rest: 0 1px 2px var(--shadow-tight), 0 4px 12px -4px var(--shadow);
+	--shadow-lift: 0 2px 4px -2px var(--shadow-tight), 0 12px 32px -10px var(--shadow), inset 0 1px 0 var(--shadow-inset-hi);
 	--shadow-bloom: 0 24px 60px -12px var(--shadow), 0 0 0 1px var(--bloom-ring), inset 0 1px 0 var(--shadow-inset-hi);
 
 	/* Border radii — overrides Tailwind's defaults so rounded-md, lg, xl
@@ -85,24 +95,13 @@
 	--radius-lg: 14px;
 	--radius-xl: 20px;
 	--radius-pill: 9999px;
+	/* Tailwind's own 2xl (16px) would sit under xl here; keep the scale
+	   in order. App icons are squircles at a fixed proportion. */
+	--radius-2xl: var(--radius-xl);
+	--radius-icon: 24%;
 
-	/* Type scale — generates text-{micro,caption,label,body,reading,title,display}.
-	   Each pairs a font-size with its line-height per Tailwind v4 convention.
-	   11/12/13/14/16/20/24 px. 22 px has no token: the clock and a sum's answer. */
-	--text-micro: 0.6875rem;
-	--text-micro--line-height: 1.35;
-	--text-caption: 0.75rem;
-	--text-caption--line-height: 1.4;
-	--text-label: 0.8125rem;
-	--text-label--line-height: 1.5;
-	--text-body: 0.875rem;
-	--text-body--line-height: 1.55;
-	--text-reading: 1rem;
-	--text-reading--line-height: 1.6;
-	--text-title: 1.25rem;
-	--text-title--line-height: 1.25;
-	--text-display: 1.5rem;
-	--text-display--line-height: 1.2;
+	/* Type: Tailwind's own scale (text-xs, sm, base, lg, xl, 2xl … 9xl),
+	   with its line-heights; no sizes of Holm's own. */
 
 	/* Motion — generates ease-standard. Durations stay as Tailwind
 	   defaults (duration-150, duration-200, duration-300) but the
@@ -148,6 +147,9 @@
 	--text-muted: #e4e4e7;
 	--text-dim: #bcbcc4;
 	--warn-text: #f87171;
+	--caution-text: #fbbf24;
+	--success-text: #34d399;
+	--info-text: #60a5fa;
 	--accent-text: var(--accent, #f5b942);
 	--on-accent: #09090b;
 	--card-bg: rgba(255, 255, 255, 0.08);
@@ -167,6 +169,7 @@
 	--pill-border: rgba(255, 255, 255, 0.2);
 	--pill-bg: rgba(255, 255, 255, 0.15);
 	--shadow: rgba(0, 0, 0, 0.3);
+	--shadow-tight: rgba(0, 0, 0, 0.25);
 	--settings-btn-bg: rgba(255, 255, 255, 0.08);
 	--icon-filter-white: brightness(0) invert(1);
 	--icon-filter-grayed: brightness(0) invert(1) opacity(0.5);
@@ -195,8 +198,8 @@
 	--hero-search-border: var(--glass-border);
 	--hero-search-text: #fafafa;
 	--hero-search-glyph-filter: brightness(0) invert(1);
-	--hero-search-text-dim: rgba(255, 255, 255, 0.64);
-	--hero-search-text-strong: rgba(255, 255, 255, 0.85);
+	--hero-search-text-dim: #bcbcc4;
+	--hero-search-text-strong: #fafafa;
 	--hero-search-chip-bg: rgba(255, 255, 255, 0.06);
 	--hero-search-chip-border: rgba(255, 255, 255, 0.10);
 	--tile-bg-default: #ffffff;
@@ -212,8 +215,8 @@
 	--hero-search-border: var(--glass-border);
 	--hero-search-text: #fafafa;
 	--hero-search-glyph-filter: brightness(0) invert(1);
-	--hero-search-text-dim: rgba(255, 255, 255, 0.64);
-	--hero-search-text-strong: rgba(255, 255, 255, 0.85);
+	--hero-search-text-dim: #bcbcc4;
+	--hero-search-text-strong: #fafafa;
 	--hero-search-chip-bg: rgba(255, 255, 255, 0.06);
 	--hero-search-chip-border: rgba(255, 255, 255, 0.10);
 	--tile-bg-default: rgba(255, 255, 255, 0.06);
@@ -231,11 +234,11 @@ body:not(.theme-dark):not(.theme-light) .hero-search:not(.is-open) .hero-search-
 	--hero-search-border: rgba(255, 255, 255, 0.6);
 	--hero-search-text: #18181b;
 	--hero-search-glyph-filter: brightness(0);
-	--hero-search-text-dim: rgba(0, 0, 0, 0.5);
-	--hero-search-text-strong: rgba(0, 0, 0, 0.85);
+	--hero-search-text-dim: #52525b;
+	--hero-search-text-strong: #18181b;
 	--hero-search-chip-bg: rgba(0, 0, 0, 0.05);
 	--hero-search-chip-border: rgba(0, 0, 0, 0.10);
-	box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45);
+	box-shadow: var(--shadow-control);
 }
 body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='clear']:not(.is-open) .hero-search-form {
 	--hero-search-bg: rgba(255, 255, 255, 0.42);
@@ -252,7 +255,11 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	--text-muted: #3f3f46;
 	--text-dim: #52525b;
 	--warn-text: #b91c1c;
-	--accent-text: #b45309;
+	--caution-text: #b45309;
+	--success-text: #047857;
+	--info-text: #1d4ed8;
+	/* The accent, darkened to read on white; follows a custom accent. */
+	--accent-text: color-mix(in oklab, var(--accent, #f5b942) 60%, black);
 	--card-bg: rgba(0, 0, 0, 0.05);
 	--card-bg-strong: rgba(0, 0, 0, 0.1);
 	--card-border: rgba(0, 0, 0, 0.12);
@@ -268,6 +275,7 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	--pill-border: rgba(0, 0, 0, 0.25);
 	--pill-bg: rgba(0, 0, 0, 0.1);
 	--shadow: rgba(0, 0, 0, 0.08);
+	--shadow-tight: rgba(0, 0, 0, 0.08);
 	--settings-btn-bg: rgba(0, 0, 0, 0.08);
 	--icon-filter-white: brightness(0);
 	--icon-filter-grayed: brightness(0) opacity(0.5);
@@ -313,8 +321,8 @@ body:not(.theme-dark):not(.theme-light) .hero-search[data-glass='solid']:not(.is
 	--hero-search-border: rgba(0, 0, 0, 0.10);
 	--hero-search-text: #18181b;
 	--hero-search-glyph-filter: brightness(0);
-	--hero-search-text-dim: rgba(0, 0, 0, 0.45);
-	--hero-search-text-strong: rgba(0, 0, 0, 0.85);
+	--hero-search-text-dim: #52525b;
+	--hero-search-text-strong: #18181b;
 	--hero-search-chip-bg: rgba(0, 0, 0, 0.05);
 	--hero-search-chip-border: rgba(0, 0, 0, 0.10);
 	--tile-bg-default: #ffffff;
@@ -364,21 +372,24 @@ b, strong { font-weight: 600; }
 .theme-light .login-overlay {
 	background: linear-gradient(to right, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0.25) 100%);
 }
-.login-btn {
+/* The primary button: solid, the page's text colour as its fill. One per
+   view; everything else is a secondary (outline) or a ghost. */
+.login-btn, .btn-primary {
 	background: white;
 	color: #09090b;
+	border-color: transparent;
 }
-.login-btn:hover:not(:disabled) {
+.login-btn:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
 	background: #e4e4e7;
 }
-.theme-light .login-btn {
+.theme-light .login-btn, .theme-light .btn-primary {
 	background: #18181b;
 	color: white;
 }
-.theme-light .login-btn:hover:not(:disabled) {
+.theme-light .login-btn:hover:not(:disabled), .theme-light .btn-primary:hover:not(:disabled) {
 	background: #27272a;
 }
-.login-btn:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
+.login-btn:focus-visible, .btn-primary:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
 .dot-active {
 	background: #fafafa;
 }
@@ -463,10 +474,17 @@ html[data-glass='solid'] body.theme-light {
 	background: var(--glass-bg);
 	backdrop-filter: var(--glass-blur);
 	border: 1px solid var(--glass-border);
-	box-shadow: var(--shadow-theme);
+	box-shadow: var(--shadow-lift);
 }
+/* This rule sits outside Tailwind's layers, so it beats the shadow-*
+   utilities; repeat the two other steps here for glass that uses them. */
+.glass-card.shadow-rest { box-shadow: var(--shadow-rest); }
+.glass-card.shadow-theme { box-shadow: var(--shadow-theme); }
+/* Medium (500) is the base weight on menus and modals: regular reads thin
+   as small light text on glass. Headings inside keep their own weights. */
 .glass-card.menu-surface {
 	background: var(--glass-menu-bg);
+	font-weight: 500;
 }
 
 /* Search transparency. The search bar carries its own glass level in
@@ -476,6 +494,9 @@ html[data-glass='solid'] body.theme-light {
    --hero-search-bg is worked out again from it here. */
 .hero-search {
 	--hero-search-bg: var(--glass-bg);
+}
+.hero-search.is-open {
+	--hero-search-bg: var(--glass-menu-bg);
 }
 .hero-search[data-glass='solid'] {
 	--glass-bg: rgba(9, 9, 11, 0.75);
@@ -526,7 +547,7 @@ html[data-glass='solid'] body.theme-light {
 	appearance: none;
 	width: 1rem;
 	height: 1rem;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--glass-border);
 	background: var(--glass-bg);
 	display: grid;
@@ -558,7 +579,7 @@ html[data-glass='solid'] body.theme-light {
 	display: inline-flex;
 	gap: 2px;
 	padding: 3px;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	background: var(--input-bg);
 	border: 1px solid var(--glass-border);
 }
@@ -567,9 +588,9 @@ html[data-glass='solid'] body.theme-light {
 	background: transparent;
 	cursor: pointer;
 	padding: 0.35rem 0.9rem;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	font-family: inherit;
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	color: var(--text-dim);
 	transition: background 0.15s, color 0.15s;
 }
@@ -643,29 +664,57 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 .icon-grayed { filter: var(--icon-filter-grayed); }
 .icon-black { filter: brightness(0); }
 
-/* Wallpaper text shadow — improves readability over bright wallpaper areas */
-.wallpaper-active { text-shadow: 0 1px 4px rgba(0,0,0,0.4); }
-/* Over a photo the dim footer text and the Edit pill's faint outline vanish;
-   lift them to white and give the pill a small glass backing. */
+/* The resting search bar and the app icons share one shadow, so they
+   read as one row of controls: soft and deep over the photo (Dynamic),
+   tighter on the Dark page, faint on Light. */
+:root {
+	--shadow-control: 0 4px 14px -4px rgba(0,0,0,0.30), 0 1px 3px -1px rgba(0,0,0,0.10);
+}
+body:not(.theme-dark):not(.theme-light) {
+	--shadow-control: 0 10px 30px -8px rgba(0,0,0,0.45);
+}
+body.theme-light {
+	--shadow-control: 0 2px 8px -2px rgba(0,0,0,0.10), 0 1px 2px -1px rgba(0,0,0,0.05);
+}
+
+/* Text over a photo: a soft zero-offset glow, not a drop shadow, so it
+   holds over bright and busy areas; the scrim under it evens out the
+   photo. Wallpaper text is solid, never white at reduced opacity. */
+:root {
+	--wallpaper-scrim: linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.35) 30%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.35) 72%, rgba(0,0,0,0.55) 100%);
+	--text-shadow-photo: 0 0 12px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.35);
+}
+.wallpaper-active { text-shadow: var(--text-shadow-photo); }
+/* Grayed icons keep the photo's text colours: grey text on a photo
+   can't be read. */
+.wallpaper-active.grayed-widgets {
+	--text: #fafafa;
+	--text-muted: #e4e4e7;
+	--text-dim: #bcbcc4;
+	--color-content: #fafafa;
+	--color-content-muted: #e4e4e7;
+	--color-content-dim: #bcbcc4;
+}
+/* Over a photo the dim footer text and the edit pills' faint outlines
+   vanish; lift them to the muted tier and give the pills a small glass
+   backing. */
 .wallpaper-active .dashboard-footer,
-.wallpaper-active .dashboard-footer button { color: rgba(255,255,255,0.75); }
-.wallpaper-active .dashboard-footer button:hover { color: #fff; }
-.wallpaper-active .surface-footer .edit-chip,
-.wallpaper-active .surface-actions .tray-reset,
-.wallpaper-active .surface-actions .tray-done {
+.wallpaper-active .dashboard-footer button,
+.wallpaper-active .dashboard-footer a { color: var(--text-muted); }
+.wallpaper-active .dashboard-footer a.footer-credit { color: var(--text-dim); }
+.wallpaper-active .dashboard-footer a.footer-credit:hover { color: var(--text); }
+.wallpaper-active .dashboard-footer button:hover,
+.wallpaper-active .dashboard-footer a:hover { color: #fff; }
+.wallpaper-active .surface-actions .tray-reset {
 	/* A dark tint whatever the theme, for the white text; the blur follows
-	   the glass level. */
+	   the glass level. Done stays solid. */
 	background: rgba(0,0,0,0.22);
 	backdrop-filter: var(--glass-blur);
 	border-color: rgba(255,255,255,0.22);
-	color: rgba(255,255,255,0.85);
-	opacity: 1;
+	color: var(--text-muted);
 }
-.wallpaper-active .surface-footer .edit-chip:hover,
-.wallpaper-active .surface-footer .edit-chip:focus-visible,
-.wallpaper-active .surface-actions button:hover,
-.wallpaper-active .surface-actions button:focus-visible { background: rgba(0,0,0,0.35); color: #fff; }
-.wallpaper-active div.edit-hint { color: rgba(255,255,255,0.8); opacity: 1; }
+.wallpaper-active .surface-actions .tray-reset:hover { background: rgba(0,0,0,0.35); color: var(--text); }
+.wallpaper-active div.edit-hint { color: var(--text-muted); opacity: 1; }
 .wallpaper-active .category-card,
 .wallpaper-active .app-icon-wrap,
 .wallpaper-active .hero-search-form,
@@ -741,7 +790,7 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 .grid-stack-placeholder > .placeholder-content {
 	background: var(--card-bg) !important;
 	border: 1px dashed var(--card-border) !important;
-	border-radius: 1rem;
+	border-radius: var(--radius-lg);
 }
 
 .grid-stack-item-content {
@@ -761,11 +810,11 @@ body:not(.theme-dark) :is(.app-icon-wrap, .app-tile-icon) img[src$="/di/karakeep
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	color: var(--text-dim);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	border: 1px dashed var(--border-card, rgba(255, 255, 255, 0.1));
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	margin: 0 0.5rem;
 	pointer-events: none;
 }
@@ -783,7 +832,6 @@ body.search-active .recent-chips,
 body.search-active .dashboard-header,
 body.search-active .user-menu,
 body.search-active .surface-header,
-body.search-active .surface-footer,
 body.search-active .edit-hint,
 body.search-active .hero-eyebrow {
 	opacity: 0.25;
@@ -799,9 +847,20 @@ body.search-active .hero-eyebrow {
 body.search-active .grid-stack,
 body.search-active .flat-apps,
 body.search-active .surface-header,
-body.search-active .surface-footer,
 body.search-active .edit-hint {
 	opacity: 0;
+}
+/* Like Spotlight, the wallpaper itself blurs and dims while search is
+   open; scaled a little so the blur's soft edge stays off screen. */
+.dashboard-wallpaper {
+	transition: filter 300ms var(--ease-standard), transform 300ms var(--ease-standard);
+}
+body.search-active .dashboard-wallpaper {
+	filter: blur(24px) brightness(0.6);
+	transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+	.dashboard-wallpaper { transition: none; }
 }
 /* Footer is small fine-print text — even at 0.25 opacity it remains
    readable, which fights the modal-palette feel. Hide it fully while
@@ -819,31 +878,18 @@ body.search-active .install-prompt {
 	transition: opacity 180ms ease-out, filter 180ms ease-out;
 }
 
-/* Wallpaper joins the search-active dim. Crisp at rest (so the page reads
-   wallpaper-forward, ms.png style); dimmed + softly blurred when search
-   focuses so the entire backdrop recedes and the bar is the only lit
-   element. Heavier than the dashboard dim because the wallpaper's a
-   larger visual surface. */
-.dashboard-wallpaper {
-	transition: opacity 220ms ease-out, filter 220ms ease-out;
-}
-body.search-active .dashboard-wallpaper {
-	opacity: 0.5;
-	filter: blur(8px);
-}
 
-/* Dashboard header: in normal flow at the top of the page, under the
-   status bar on phones (the page's top padding clears the safe area). */
+/* Position (Appearance): the clock, search and apps between the corner
+   row and the footer. Top leaves the space under them, Bottom moves it
+   above them, Center splits it. */
+.position-center .hero-top-space,
+.position-bottom .hero-top-space { flex-grow: 1; }
+.position-bottom .page-end-space { flex-grow: 0; }
+
+/* Dashboard header: the corner row and the clock, in normal flow, under
+   the status bar on phones (the page's top padding clears the safe area). */
 .dashboard-header {
 	min-height: 36px;
-}
-/* Above the search bar, so the weather menu drops down over it */
-.dashboard-header-wrap {
-	position: relative;
-	z-index: 30;
-}
-@media (max-width: 767px) {
-	.dashboard-header { padding-right: 0; }
 }
 body.search-active .hero-area {
 	position: relative;
@@ -867,9 +913,10 @@ body.search-active .launcher-host { z-index: 40; }
 	margin-bottom: 2rem;
 }
 @media (min-width: 768px) {
-	/* Hugs a status-bar header at the top; the extra top margin pushes
-	   the search palette into the eye-level "focal band" of the page. */
-	.hero-area { max-width: 820px; margin-top: 6rem; margin-bottom: 3.5rem; }
+	/* Under the hero clock, with the apps close below, so the three read
+	   as one centred group. */
+	/* Room to breathe that grows with the screen's height. */
+	.hero-area { max-width: 820px; margin-top: clamp(2rem, 7dvh, 4.5rem); margin-bottom: clamp(1rem, 4dvh, 3rem); }
 }
 
 /* "All apps · N" header sitting above the app grid. Left label + right
@@ -885,7 +932,7 @@ body.search-active .launcher-host { z-index: 40; }
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 }
 .all-apps-label {
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--text-dim, rgba(255, 255, 255, 0.4));
 }
@@ -904,7 +951,7 @@ body.search-active .launcher-host { z-index: 40; }
 	cursor: pointer;
 	padding: 0.1rem 0.15rem;
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	transition: color 150ms;
 }
 .edit-layout-btn:hover { color: var(--text, #fff); }
@@ -912,7 +959,7 @@ body.search-active .launcher-host { z-index: 40; }
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 }
 .view-toggle-btn {
 	background: transparent;
@@ -945,7 +992,7 @@ body.search-active .launcher-host { z-index: 40; }
 	color: inherit;
 }
 .flat-app-name {
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	text-align: center;
 	line-height: 1.1;
@@ -970,20 +1017,20 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 0.75rem;
 	padding: 0.5rem 0.75rem;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	text-decoration: none;
 	color: inherit;
 	transition: background 150ms;
 }
 .flat-app-row:hover { background: var(--surface-card-hover, rgba(255, 255, 255, 0.05)); }
 .flat-app-row-name {
-	font-size: var(--text-body);
+	font-size: var(--text-sm);
 	color: var(--text-muted, rgba(255, 255, 255, 0.8));
 	flex: 0 0 auto;
 }
 .flat-app-row:hover .flat-app-row-name { color: var(--text, #fff); }
 .flat-app-row-desc {
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	color: var(--text-dim, rgba(255, 255, 255, 0.4));
 	margin-left: auto;
 	overflow: hidden;
@@ -993,7 +1040,7 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .flat-app-row-arrow {
 	color: var(--text-dim, rgba(255, 255, 255, 0.3));
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
 	margin-left: 0.5rem;
 }
 .flat-app-row-desc ~ .flat-app-row-arrow { margin-left: 0.5rem; }
@@ -1007,14 +1054,14 @@ body.search-active .launcher-host { z-index: 40; }
    opposite of a "Jump to anything" chrome label. */
 .hero-eyebrow {
 	text-align: left;
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	font-weight: 500;
 	color: var(--text-muted, rgba(255, 255, 255, 0.75));
 	margin-bottom: 0.5rem;
 	padding: 0 0.25rem;
 }
 @media (min-width: 768px) {
-	.hero-eyebrow { font-size: var(--text-body); margin-bottom: 0.6rem; }
+	.hero-eyebrow { font-size: var(--text-sm); margin-bottom: 0.6rem; }
 }
 
 /* Hero search form — solid opaque pill, wallpaper-forward.
@@ -1025,11 +1072,9 @@ body.search-active .launcher-host { z-index: 40; }
 .hero-search-form {
 	background: var(--hero-search-bg);
 	border: 1px solid var(--hero-search-border);
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	color: var(--hero-search-text);
-	box-shadow:
-		0 4px 14px -4px rgba(0, 0, 0, 0.30),
-		0 1px 3px -1px rgba(0, 0, 0, 0.10);
+	box-shadow: var(--shadow-control);
 	backdrop-filter: var(--glass-blur);
 	transition:
 		box-shadow 220ms var(--ease-standard),
@@ -1047,9 +1092,7 @@ body.search-active .launcher-host { z-index: 40; }
 		0 1px 2px -1px rgba(0, 0, 0, 0.05);
 }
 .theme-light .hero-search-form {
-	box-shadow:
-		0 2px 8px -2px rgba(0, 0, 0, 0.10),
-		0 1px 2px -1px rgba(0, 0, 0, 0.05);
+	box-shadow: var(--shadow-control);
 }
 
 /* Suggestions / results dropdown — mirrors the input pill so the two
@@ -1100,10 +1143,10 @@ body.search-active .launcher-host { z-index: 40; }
 	margin-top: 0 !important;
 	border-top-left-radius: 0 !important;
 	border-top-right-radius: 0 !important;
-	/* Match the form's radius so the wrapper's rounded shadow aligns with
+	/* Match the form's radius so the wrapper's rounded-sm shadow aligns with
 	   the actual bottom corners of the panel. */
-	border-bottom-left-radius: var(--radius-lg, 14px) !important;
-	border-bottom-right-radius: var(--radius-lg, 14px) !important;
+	border-bottom-left-radius: var(--radius-lg) !important;
+	border-bottom-right-radius: var(--radius-lg) !important;
 	border-top: 1px solid var(--hero-search-border) !important;
 	box-shadow: none !important;
 }
@@ -1111,7 +1154,7 @@ body.search-active .launcher-host { z-index: 40; }
    instead of the form so it wraps both regions. No colored focus ring —
    the joined-surface lift + the page dim already signal the active state. */
 .hero-search.is-open {
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	box-shadow:
 		0 12px 28px -10px rgba(0, 0, 0, 0.45),
 		0 4px 12px -4px rgba(0, 0, 0, 0.18);
@@ -1204,10 +1247,10 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	padding: 0.3rem 0.75rem;
 	border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
-	border-radius: 9999px;
+	border-radius: var(--radius-pill);
 	background: var(--card-bg, rgba(255, 255, 255, 0.03));
 	color: var(--text-muted, rgba(255, 255, 255, 0.7));
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	text-decoration: none;
 	transition: color 150ms, background 150ms, border-color 150ms;
@@ -1319,14 +1362,14 @@ body.search-active .launcher-host { z-index: 40; }
 .drop-overlay-icon {
 	width: 2rem;
 	height: 2rem;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
 .drop-overlay-text {
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
 	color: var(--text-muted);
 }
@@ -1469,7 +1512,7 @@ body.search-active .launcher-host { z-index: 40; }
 	max-height: var(--results-max-h, 60vh);
 	background: var(--hero-search-bg);
 	border: 1px solid var(--hero-search-border);
-	border-radius: var(--radius-lg, 14px);
+	border-radius: var(--radius-lg);
 	color: var(--hero-search-text);
 	box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.45);
 	overflow: hidden;
@@ -1495,10 +1538,13 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 8px;
 	padding: 10px 10px 4px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
+/* Rows without a heading follow on from each other; a gap sets them
+   apart from a headed group above, such as Top hit. */
+.launcher-section:not(.is-bare) + .launcher-section.is-bare { margin-top: 8px; }
 .launcher-spinner {
 	width: 10px;
 	height: 10px;
@@ -1509,10 +1555,10 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .launcher-error, .launcher-empty {
 	padding: 6px 10px 10px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 }
-.launcher-error, .launcher-subtitle.is-error, .launcher-failed-text::before { color: #f87171; }
+.launcher-error, .launcher-subtitle.is-error, .launcher-failed-text::before { color: var(--warn-text); }
 /* A rejected key: the error, then Configure on the right. */
 .launcher-error:has(.launcher-detail-btn) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* An app that couldn't search, at the bottom: its grey icon, a red dot and
@@ -1522,7 +1568,7 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 10px;
 	padding: 4px 8px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 }
 .launcher-failed-text { flex: 1; min-width: 0; }
@@ -1558,7 +1604,7 @@ body.search-active .launcher-host { z-index: 40; }
 	gap: 12px;
 	min-height: 40px;
 	padding: 6px 10px;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 }
 .launcher-item.is-row.is-selected { background: var(--launcher-sel); }
 .launcher-icon { display: flex; flex-shrink: 0; }
@@ -1566,7 +1612,7 @@ body.search-active .launcher-host { z-index: 40; }
 	position: relative;
 	width: 28px;
 	height: 28px;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -1596,7 +1642,7 @@ body.search-active .launcher-host { z-index: 40; }
 	flex: 1 1 auto;
 }
 .launcher-title {
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	font-weight: 500;
 	color: var(--hero-search-text-strong);
 	white-space: nowrap;
@@ -1608,7 +1654,7 @@ body.search-active .launcher-host { z-index: 40; }
 	min-width: 0;
 }
 .launcher-subtitle {
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 	overflow: hidden;
@@ -1616,19 +1662,23 @@ body.search-active .launcher-host { z-index: 40; }
 	flex: 1 1 0;
 	min-width: 0;
 }
-.launcher-tags { display: flex; gap: 4px; flex-shrink: 0; }
+/* Tags give way to a long title: they take at most a third of the row. A
+   tag that doesn't fit wraps onto a hidden second line, so it drops off
+   whole instead of being cut; one alone too long for the room ends in an ellipsis. */
+.launcher-tags { display: flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 35%; max-height: calc(1.5em + 4px); overflow: hidden; font-size: var(--text-xs); line-height: 1.5; }
 .launcher-tag {
-	font-size: var(--text-micro);
-	font-weight: 500;
+	font-size: var(--text-xs);
+	font-weight: 400;
 	padding: 1px 6px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--hero-search-chip-border);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 }
+.launcher-tags > .launcher-tag { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .launcher-accessory {
 	flex-shrink: 0;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
@@ -1652,10 +1702,10 @@ body.search-active .launcher-host { z-index: 40; }
 	gap: 10px;
 	min-width: 0;
 	padding: 6px 8px;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 }
 .launcher-item.is-track.is-selected { background: var(--launcher-sel); }
-.launcher-track-art.launcher-icon-box { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; }
+.launcher-track-art.launcher-icon-box { width: 40px; height: 40px; border-radius: var(--radius-sm); flex-shrink: 0; }
 .launcher-track-art svg { width: 18px; height: 18px; }
 .launcher-item.is-track .launcher-text { flex-direction: column; align-items: stretch; gap: 2px; }
 .launcher-item.is-track :is(.launcher-title, .launcher-subtitle) { flex: none; }
@@ -1682,7 +1732,7 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 12px;
 	padding: 16px 14px;
-	border-radius: 12px;
+	border-radius: var(--radius-md);
 	background: var(--hero-search-chip-bg);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
 }
@@ -1693,7 +1743,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-answer-copy {
 	padding: 6px 22px;
 	border: none;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	font: inherit;
 	cursor: pointer;
@@ -1713,18 +1763,20 @@ body.search-active .launcher-host { z-index: 40; }
 	max-width: 100%;
 	/* One line height for both sides, so the labels underneath line up. */
 	line-height: 2rem;
-	font-size: var(--text-reading);
+	font-size: var(--text-base);
 	color: var(--hero-search-text);
 	overflow-wrap: anywhere;
 	font-variant-numeric: tabular-nums;
 }
 .launcher-answer-value.is-result {
-	font-size: 1.375rem;
+	font-size: var(--text-2xl);
 	font-weight: 600;
 	color: var(--hero-search-text-strong);
 }
 .launcher-answer-label {
-	font-size: var(--text-caption);
+	/* Kept at one line when empty (a sum), so "Copied" doesn't shift the card. */
+	min-height: 1rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
@@ -1739,8 +1791,8 @@ body.search-active .launcher-host { z-index: 40; }
 }
 @media (max-width: 767px) {
 	.launcher-item.is-answer { padding: 12px 10px; gap: 8px; }
-	.launcher-answer-value { font-size: var(--text-body); }
-	.launcher-answer-value.is-result { font-size: var(--text-title); }
+	.launcher-answer-value { font-size: var(--text-sm); }
+	.launcher-answer-value.is-result { font-size: var(--text-xl); }
 }
 
 /* Photo grid and poster rows */
@@ -1769,9 +1821,9 @@ body.search-active .launcher-host { z-index: 40; }
 .is-video .launcher-thumb-wrap { aspect-ratio: 16 / 9; }
 .launcher-duration {
 	position: absolute; right: 6px; bottom: 6px;
-	padding: 1px 5px; border-radius: 5px;
+	padding: 1px 5px; border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.82); color: #fafafa;
-	font-size: var(--text-micro); font-weight: 500; font-variant-numeric: tabular-nums;
+	font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums;
 }
 .launcher-skeleton-block {
 	background: linear-gradient(100deg, var(--hero-search-chip-bg) 20%, var(--hero-search-chip-border) 50%, var(--hero-search-chip-bg) 80%);
@@ -1780,9 +1832,11 @@ body.search-active .launcher-host { z-index: 40; }
 }
 .is-skeleton .launcher-skeleton-line { display: block; }
 .is-skeleton { cursor: default; }
+/* A list app's grey rows: the bars sit level with the icon, as a title and subtitle would. */
+.launcher-item.is-row.is-skeleton .launcher-skeleton-line { flex: none; margin: 0; }
 .launcher-thumb-wrap {
 	position: relative;
-	border-radius: 9px;
+	border-radius: var(--radius-md);
 	overflow: hidden;
 	background: var(--hero-search-chip-bg);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
@@ -1850,10 +1904,10 @@ body.search-active .launcher-host { z-index: 40; }
 	top: 6px;
 	max-width: calc(100% - 10px);
 	padding: 1px 6px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.78);
 	color: #fafafa;
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1869,7 +1923,7 @@ body.search-active .launcher-host { z-index: 40; }
 	width: 20px;
 	height: 20px;
 	padding: 3px;
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 	background: rgba(9, 9, 11, 0.72);
 	pointer-events: none;
 	z-index: 1;
@@ -1905,8 +1959,9 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-item:hover .launcher-art-action,
 .launcher-item.is-selected .launcher-art-action { opacity: 1; }
 .launcher-art-action:hover { background: var(--accent, #f5b942); color: #09090b; transform: scale(1.08); }
-/* A title's play mark is a primary action: the accent, always on. */
-.launcher-posters .launcher-art-action { background: var(--accent, #f5b942); color: #09090b; opacity: 1; }
+/* A title's play mark is the accent, on hover or selection only: a shelf
+   of accent discs would be eight primaries at once. */
+.launcher-posters .launcher-art-action { background: var(--accent, #f5b942); color: #09090b; opacity: 0; }
 .launcher-request {
 	position: absolute;
 	left: 50%;
@@ -1919,10 +1974,10 @@ body.search-active .launcher-host { z-index: 40; }
 	align-items: center;
 	gap: 5px;
 	border: none;
-	border-radius: var(--radius-sm, 6px);
+	border-radius: var(--radius-sm);
 	background: var(--accent, #f5b942);
 	color: #09090b;
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
@@ -1953,14 +2008,14 @@ body.search-active .launcher-host { z-index: 40; }
 	background-size: 200% 100%;
 	animation: thumb-shimmer 1.2s linear infinite;
 }
-.launcher-skeleton-line { height: 9px; margin-top: 9px; border-radius: 4px; width: 85%; }
+.launcher-skeleton-line { height: 9px; margin-top: 9px; border-radius: var(--radius-sm); width: 85%; }
 .launcher-skeleton-line.is-short { width: 50%; margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) {
 	.launcher-skeleton-line, .launcher-detail-art.is-pending { animation: none; }
 }
 .launcher-poster-title {
 	margin-top: 8px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	line-height: 1.3;
 	color: var(--hero-search-text-strong);
 	display: -webkit-box;
@@ -1968,9 +2023,24 @@ body.search-active .launcher-host { z-index: 40; }
 	-webkit-box-orient: vertical;
 	overflow: hidden;
 }
+/* A poster with no art: its title at the tile's foot, under the kind's glyph. */
+.launcher-poster-blank {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	font-size: var(--text-xs);
+	font-weight: 500;
+	line-height: 1.3;
+	color: var(--hero-search-text);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
 .launcher-poster-sub {
 	margin-top: 3px;
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
 	overflow: hidden;
@@ -2010,8 +2080,8 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-back svg, .launcher-detail-close svg { width: 15px; height: 15px; }
 .launcher-detail-back:hover, .launcher-detail-close:hover { background: var(--launcher-sel); color: var(--color-content-muted); }
 .launcher-detail-close { display: none; margin: 0 -4px 0 0; }
-.launcher-detail-crumb { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; font-size: var(--text-label); font-weight: 500; color: var(--color-content-dim); }
-/* The app's flat mark in one tone, on a rounded square. */
+.launcher-detail-crumb { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; font-size: var(--text-sm); font-weight: 500; color: var(--color-content-dim); }
+/* The app's flat mark in one tone, on a rounded-sm square. */
 .launcher-detail-crumb-icon { flex: 0 0 auto; display: inline-flex; width: 20px; height: 20px; padding: 4px; border-radius: var(--radius-sm); background: var(--color-surface-card-strong); }
 .launcher-detail-crumb-icon img { width: 100%; height: 100%; object-fit: contain; filter: var(--icon-filter-white); opacity: 0.7; }
 .launcher-detail-crumb > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2028,9 +2098,11 @@ body.search-active .launcher-host { z-index: 40; }
    breadcrumb on it and the poster over its foot, the title beside the poster. */
 .launcher-detail.has-backdrop { position: relative; }
 .launcher-detail.has-backdrop > :not(.launcher-detail-backdrop) { position: relative; }
-.launcher-detail-backdrop { position: absolute; inset: 0 0 auto; width: 100%; height: 210px; object-fit: cover; filter: brightness(0.8); mask-image: linear-gradient(to bottom, #000 35%, transparent); pointer-events: none; transition: opacity 0.2s ease; }
+.launcher-detail-backdrop { position: absolute; inset: 0 0 auto; width: 100%; height: 210px; object-fit: cover; filter: brightness(0.6) saturate(0.9); mask-image: linear-gradient(to bottom, #000 35%, transparent); pointer-events: none; transition: opacity 0.2s ease; }
 .launcher-detail-backdrop.is-loading { opacity: 0; }
-.launcher-detail.has-backdrop .launcher-detail-crumb { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+/* Read on the brightest backdrop: a lighter grey with a soft glow, and the back button on a dark disc. */
+.launcher-detail.has-backdrop :is(.launcher-detail-crumb, .launcher-detail-back) { color: var(--color-content-muted); text-shadow: 0 0 12px rgba(0, 0, 0, 0.6), 0 0 2px rgba(0, 0, 0, 0.5); }
+.launcher-detail.has-backdrop .launcher-detail-back { border-radius: 50%; background: rgba(0, 0, 0, 0.35); }
 .launcher-detail.has-backdrop .launcher-detail-head { margin-top: 72px; align-items: flex-end; }
 .launcher-detail-split {
 	flex: 1 1 auto;
@@ -2059,7 +2131,8 @@ body.search-active .launcher-host { z-index: 40; }
 /* The pane's own padding ends the text: a last block's margin would only
    overflow a view that fits, and show a scrollbar with nothing to scroll. */
 .launcher-detail-prose > :last-child { margin-bottom: 0; }
-/* The pane is plain, no glass: its rows start level with the text's first line. */
+/* The pane is a hairline box with no glass, lift or shadow: its rows, then
+   the actions under them. Its top sits level with the text's first line. */
 .launcher-detail-side {
 	align-self: start;
 	max-height: 100%;
@@ -2067,15 +2140,17 @@ body.search-active .launcher-host { z-index: 40; }
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
-	padding: 0 0 16px;
+	padding: 16px;
+	border: 1px solid var(--hero-search-chip-border);
+	border-radius: var(--radius-lg);
 	min-width: 0;
 }
 .launcher-detail-side .launcher-detail-fields { margin: 0; row-gap: 12px; }
 .launcher-detail-side .launcher-detail-buttons { margin-top: 4px; }
 .launcher-detail-side .launcher-detail-buttons:empty { display: none; }
-/* Outside a viewer, the actions sit at the head's right, level with the
-   title's first line, or under a poster's chips beside it; a viewer's sit at
-   its pane's foot. */
+/* Without a pane the actions sit at the head's right, level with the
+   title's first line, or under a poster's or a recipe's chips beside it;
+   with one, at the pane's foot. */
 .launcher-detail-head .launcher-detail-buttons { flex: none; gap: 8px; margin: 0; }
 /* A button is about 8px taller than a title line: half of that above the
    head's top keeps the two on one centre line. */
@@ -2084,15 +2159,16 @@ body.search-active .launcher-host { z-index: 40; }
    (the block holds whitespace, so :empty never matches). */
 .launcher-detail-head > .launcher-detail-buttons:not(:has(> *)) { display: none; }
 /* One size and shape for every button there, each with its icon, in a quiet
-   chip. The first is filled: Request when there is one, else Open. */
-:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn { gap: 6px; margin: 0; padding: 7px 14px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); color: var(--color-content-muted); font-size: var(--text-label); font-weight: 500; text-align: left; }
+   chip. The first is filled when it acts here: Request when there is one,
+   else Play. Open in the app stays quiet, as Enter already does it. */
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn { gap: 6px; margin: 0; padding: 7px 14px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); color: var(--color-content-muted); font-size: var(--text-sm); font-weight: 500; text-align: left; }
 :is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn:not(.is-primary):not(:disabled):hover { filter: none; background: color-mix(in srgb, var(--hero-search-text) 6%, var(--hero-search-chip-bg)); }
-:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn:not(.is-primary):not(.is-open):not(:disabled):hover { color: var(--color-content); }
-:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-open { color: var(--accent-text); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn:not(.is-primary):not(.is-play):not(:disabled):hover { color: var(--color-content); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play { color: var(--accent-text); }
 :is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-toggle.is-on { box-shadow: none; }
 :is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-primary,
-:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-open:first-child { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-open:first-child:hover { background: var(--accent); filter: brightness(1.08); }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play:first-child { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+:is(.launcher-detail-side, .launcher-detail-head) .launcher-detail-btn.is-play:first-child:hover { background: var(--accent); filter: brightness(1.08); }
 /* A cover's art, or an event's day tile, beside the title, its facts, chips and rows. */
 .launcher-detail-head.is-beside { flex-wrap: nowrap; gap: 24px; }
 .launcher-detail-head.is-beside .launcher-detail-lead { flex: 1 1 auto; }
@@ -2104,9 +2180,9 @@ body.search-active .launcher-host { z-index: 40; }
    and chips: the art shrinks to about their height, leaving no gap under them. */
 .launcher-detail-head.has-pane .launcher-detail-art { width: 96px; }
 /* An event: the day tile, then when and where under the title, a step up. */
-.launcher-detail-day { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 84px; padding: 10px 0; font-size: var(--text-label); color: var(--color-content-dim); }
-.launcher-detail-day span:first-child { color: var(--accent-text); font-weight: 600; font-size: var(--text-caption); }
-.launcher-detail-day b { font-size: var(--text-display); line-height: 1.1; font-weight: 600; color: var(--color-content); }
+.launcher-detail-day { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 84px; padding: 10px 0; font-size: var(--text-sm); color: var(--color-content-dim); }
+.launcher-detail-day span:first-child { color: var(--accent-text); font-weight: 600; font-size: var(--text-xs); }
+.launcher-detail-day b { font-size: var(--text-2xl); line-height: 1.1; font-weight: 600; color: var(--color-content); }
 .launcher-detail.is-event .launcher-detail-lead .launcher-detail-fields { gap: 10px 18px; }
 .launcher-detail.is-event .launcher-detail-lead .launcher-field-value { color: var(--color-content); }
 /* A column: one column at a readable measure. */
@@ -2115,19 +2191,27 @@ body.search-active .launcher-host { z-index: 40; }
 /* An article's measure sits on the text, not the pane, so the pane's bar stays at the panel's edge. */
 .launcher-detail.is-reader .launcher-detail-main > * { max-width: 72ch; }
 /* A viewer, as macOS Photos and Preview show one: the picture or file
-   centred both ways in a stage the view's full height, and the title, facts
-   and chips on top of the slim info pane beside it. */
+   centred in its column, and the title, facts and chips on top of the slim
+   info pane beside it. The panel is as tall as the picture or the pane,
+   whichever is taller, so a wide photo leaves no empty band above and below. */
 .launcher-detail.is-viewer .launcher-detail-split { grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); }
-.launcher-detail.is-viewer .launcher-detail-main { container-type: size; }
-.launcher-detail.is-viewer .launcher-detail-art.is-photo { --stage: calc(100cqh - 20px); height: var(--stage); max-height: none; justify-content: center; align-items: center; }
+.launcher-detail.is-viewer .launcher-detail-main { align-self: center; }
+/* A tablet held upright: the pane goes under the picture, which keeps the full width. */
+@media (min-width: 641px) and (max-width: 900px) {
+	.launcher-detail.is-viewer .launcher-detail-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; row-gap: 18px; }
+}
+/* The picture is at most the panel's height less the crumb and the footer. */
+.launcher-detail.is-viewer .launcher-detail-art.is-photo { --stage: calc(var(--results-max-h, 60vh) - 140px); justify-content: center; align-items: center; }
 .launcher-detail-side .launcher-detail-lead { flex: none; gap: 8px; }
 .launcher-detail-stats { align-self: flex-start; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, max-content); gap: 12px 32px; margin: 4px 0 0; padding: 10px 16px; }
-.launcher-detail-stats dt { font-size: var(--text-caption); font-weight: 500; color: var(--color-content-dim); }
-.launcher-detail-stats dd { margin: 2px 0 0; font-size: var(--text-body); font-weight: 500; color: var(--color-content); white-space: nowrap; }
+.launcher-detail-stats dt { font-size: var(--text-xs); font-weight: 400; color: var(--color-content-dim); }
+.launcher-detail-stats dd { margin: 2px 0 0; font-size: var(--text-sm); font-weight: 500; color: var(--color-content); white-space: nowrap; }
 /* The art, under the title: a poster or a page at its own size, a dish, a
    photo or a document's stage across the column. */
 .launcher-detail-art { flex: 0 0 auto; align-self: flex-start; width: 128px; aspect-ratio: 2 / 3; box-shadow: var(--shadow-lift); }
-.launcher-detail-art.is-page { width: 200px; aspect-ratio: 3 / 4; background: #fff; }
+/* A card's, bookmark's, note's or model's own picture: square and filled,
+   on the card's fill, not a white page (a document shows its file type). */
+.launcher-detail-art.is-page { width: 168px; aspect-ratio: 1; }
 /* An audiobook's cover is square. An album's or playlist's is smaller,
    the height of the title, facts, genres and buttons beside it, so its
    songs start higher; with no genres the buttons sit at its foot. */
@@ -2135,7 +2219,6 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-art.is-square.is-album { width: 124px; }
 .launcher-detail-head:has(.is-album) .launcher-detail-lead { min-height: 124px; }
 .launcher-detail-head:has(.is-album) .launcher-detail-buttons { margin-top: auto; }
-.launcher-detail-art.is-page img { object-fit: contain; object-position: top; }
 .launcher-detail-art.is-dish { width: 160px; aspect-ratio: 4 / 3; }
 /* A recipe's head rides in the scrolling body, already inside its margins. */
 .launcher-detail-main > .launcher-detail-head { margin: 0 0 18px; }
@@ -2146,7 +2229,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-art.is-photo::after { content: none; }
 .launcher-detail-art.is-photo:has(img.is-loading) { aspect-ratio: 4 / 3; }
 /* While a photo loads its thumbnail stands in, in a viewer at the photo's height. */
-.launcher-detail.is-viewer .launcher-detail-art.is-photo.is-thumb img { height: var(--stage); object-fit: contain; }
+.launcher-detail.is-viewer .launcher-detail-art.is-photo.is-thumb img { width: 100%; object-fit: contain; }
 .launcher-detail-art.is-thumb .launcher-thumb-fallback { display: none; }
 .launcher-detail-art.is-photo img,
 .launcher-detail-art.is-photo video { position: static; display: block; width: auto; height: auto; max-width: 100%; max-height: var(--stage); border-radius: var(--radius-lg); }
@@ -2162,7 +2245,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-filetype:is([data-type='doc'], [data-type='docx']) { --type: #2b6fd9; }
 .launcher-detail-filetype:is([data-type='xls'], [data-type='xlsx'], [data-type='csv']) { --type: #1f8f4e; }
 /* The video player sizes itself to the video's shape, as large as the stage
-   holds, so its rounded corners are the picture's own. */
+   holds, so its rounded-sm corners are the picture's own. */
 .launcher-detail-art:has(.vp) { container-type: inline-size; }
 .vp { position: relative; flex: none; width: min(100cqw, var(--stage) * var(--ar)); aspect-ratio: var(--ar); border-radius: var(--radius-lg); overflow: hidden; background: #000; }
 .launcher-detail-art.is-photo .vp video { width: 100%; height: 100%; max-height: none; object-fit: contain; cursor: pointer; }
@@ -2171,14 +2254,14 @@ body.search-active .launcher-host { z-index: 40; }
 .vp .vp-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .vp-big { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 64px; height: 64px; border-radius: 50%; background: rgba(40, 40, 46, 0.45) !important; backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); }
 .vp-big svg { width: 28px; height: 28px; margin-left: 3px; }
-.vp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 999px; background: rgba(40, 40, 46, 0.45); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); color: #fff; transition: opacity 0.3s; }
+.vp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(40, 40, 46, 0.45); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); color: #fff; transition: opacity 0.3s; }
 .vp-bar { container-type: inline-size; }
 .vp-bar button { flex: none; width: 30px; height: 30px; border-radius: 50%; }
 .vp-bar button:hover { background: rgba(255, 255, 255, 0.14); }
 .vp.is-idle .vp-bar { opacity: 0; }
 .vp.is-idle { cursor: none; }
-.vp-time { font-size: var(--text-caption); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.85); }
-.vp input[type='range'] { flex: 1; min-width: 40px; height: 4px; margin: 0; appearance: none; border-radius: 999px; background: linear-gradient(#fff, #fff) 0 / var(--p) 100% no-repeat, rgba(255, 255, 255, 0.3); cursor: pointer; }
+.vp-time { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.85); }
+.vp input[type='range'] { flex: 1; min-width: 40px; height: 4px; margin: 0; appearance: none; border-radius: var(--radius-pill); background: linear-gradient(#fff, #fff) 0 / var(--p) 100% no-repeat, rgba(255, 255, 255, 0.3); cursor: pointer; }
 .vp input[type='range']::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity 0.15s; }
 .vp input[type='range']:hover::-webkit-slider-thumb { opacity: 1; }
 .vp input[type='range']::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: #fff; }
@@ -2187,15 +2270,15 @@ body.search-active .launcher-host { z-index: 40; }
 .vp:fullscreen { border-radius: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 .launcher-detail-art .launcher-thumb-fallback { width: 32px; height: 32px; }
 /* Detail views keep to the type scale (docs/design-system.md): body text in
-   text-body; facts, labels, values, buttons, block heads and heads inside text
-   in text-label; small print (notes, comments, alerts) in text-caption. Only
+   text-sm; facts, labels, values, buttons, block heads and heads inside text
+   in text-sm; small print (notes, comments, alerts) in text-xs. Only
    the title and the reader run larger. */
 .launcher-detail-title {
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
 	margin: 0;
-	font-size: var(--text-title);
+	font-size: var(--text-xl);
 	font-weight: 600;
 	line-height: 1.25;
 	letter-spacing: -0.01em;
@@ -2209,7 +2292,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-chips:empty { display: none; }
 .launcher-detail-chips > .launcher-tags { display: contents; }
 .launcher-detail-chips > .launcher-detail-people { flex-basis: 100%; }
-.launcher-detail-facts { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; font-size: var(--text-label); font-weight: 500; color: var(--color-content-dim); }
+.launcher-detail-facts { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; font-size: var(--text-sm); font-weight: 500; color: var(--color-content-dim); }
 .launcher-detail-facts[hidden] { display: none; }
 /* A fact stays whole; one wider than the panel (a long address) ends in an ellipsis. */
 /* Each fact carries its dot in a gutter on its left; the gutter of the first
@@ -2261,9 +2344,8 @@ body.search-active .launcher-host { z-index: 40; }
 	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts { margin-left: 0; clip-path: none; }
 	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts > span:first-child { padding-left: 0; }
 	.launcher-detail.is-viewer .launcher-detail-side .launcher-detail-facts > span:first-child::before { display: none; }
-	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-buttons { order: 1; justify-content: center; margin-top: 0; }
-	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-refused { order: 1; align-self: center; text-align: center; }
-	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-fields { order: 2; }
+	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-buttons { justify-content: center; margin-top: 0; }
+	.launcher-detail.is-viewer .launcher-detail-side > .launcher-detail-refused { align-self: center; text-align: center; }
 	.launcher-detail-art { order: 2; margin-top: 0; }
 	.launcher-detail-art.is-poster { width: 108px; }
 	.launcher-detail-art.is-page { width: 150px; }
@@ -2286,7 +2368,7 @@ body.search-active .launcher-host { z-index: 40; }
 	max-width: 52ch;
 	margin: 6px 0 0;
 	color: var(--color-content-dim);
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	line-height: 1.5;
 }
 .launcher-detail-people { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2300,7 +2382,7 @@ body.search-active .launcher-host { z-index: 40; }
 	background: var(--hero-search-chip-bg);
 	color: var(--color-content-muted);
 	box-shadow: inset 0 0 0 1px var(--hero-search-chip-border);
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	font-weight: 500;
 	cursor: pointer;
 	transition: background-color 200ms var(--ease-standard), color 200ms var(--ease-standard),
@@ -2350,14 +2432,14 @@ body.search-active .launcher-host { z-index: 40; }
 	.launcher-detail-btn:not(:disabled):active,
 	.launcher-request:not(:disabled):active { scale: none; }
 }
-.launcher-detail-error { font-size: var(--text-caption); }
+.launcher-detail-error { font-size: var(--text-xs); }
 /* The app's own font, like the rest of the panel: a system-font stack
    fell through to the browser default where those fonts aren't installed. */
 .launcher-detail-text {
 	max-width: 72ch;
 	margin: 18px 20px 0;
 	font-family: var(--font-mono);
-	font-size: var(--text-body);
+	font-size: var(--text-sm);
 	line-height: 1.55;
 	color: var(--color-content-muted);
 }
@@ -2368,15 +2450,15 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-placeholder .launcher-skeleton-line { display: block; width: 100%; margin: 0 0 12px; }
 .launcher-detail-placeholder .launcher-skeleton-line.is-short { width: 55%; }
 /* The rest of a loading view: bars in the place and size of what they
-   stand for (rows, chips, a film's backdrop, a dish, the empty box). */
+   stand for (rows, chips, a film's backdrop, a dish, the no-description line). */
 .launcher-detail-pending .launcher-skeleton-line { display: block; height: 10px; margin: 5px 0; }
 .launcher-detail-pending dt .launcher-skeleton-line { width: 64px; }
 .launcher-skeleton-line.is-chips { display: block; width: 150px; height: 12px; margin: 5px 0; }
 .launcher-detail-backdrop.launcher-skeleton-line { display: block; width: 100%; height: 210px; margin: 0; border-radius: 0; }
-.launcher-detail-none.launcher-skeleton-line { width: auto; height: auto; margin: 0; }
+.launcher-detail-none.launcher-skeleton-line { flex: none; width: 96px; height: 10px; margin: 5px 0; }
 .launcher-detail-art.is-pending { box-shadow: none; }
 .launcher-detail-art.is-pending .launcher-thumb-fallback { display: none; }
-/* No text beside the rows: a soft panel fills the left half, its line centred.
+/* No text beside the rows: one quiet line where the text would start.
    A phone stacks the rows under the head, so nothing is left blank there. */
 .launcher-detail-none { display: none; }
 @media (min-width: 641px) {
@@ -2384,7 +2466,7 @@ body.search-active .launcher-host { z-index: 40; }
 	.launcher-detail-prose:has(> .launcher-detail-none) { flex: 1; display: flex; }
 	/* Empty while it loads, which the prose would otherwise hide. */
 	.launcher-detail-prose > .launcher-detail-none { display: grid; }
-	.launcher-detail-none { flex: 1; display: grid; place-items: center; min-height: 120px; margin: 0; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); color: var(--color-content-dim); font-size: var(--text-label); }
+	.launcher-detail-none { flex: 1; display: grid; place-items: start; min-height: 0; margin: 0; color: var(--color-content-dim); font-size: var(--text-sm); }
 }
 /* Not italic: the app's fonts have no italic, and the browser fell back to a monospace one. */
 .launcher-detail-tagline { color: var(--color-content-dim); }
@@ -2404,25 +2486,40 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-fact:has(> i)::before { margin-right: -5px; }
 .launcher-fact i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .launcher-fact.is-warn { color: var(--warn-text); }
+/* A due or overdue date isn't told by red alone: an alert mark leads it. */
+.launcher-fact.is-warn::before,
+.launcher-field-value.is-warn::before {
+	content: '';
+	display: inline-block;
+	flex: none;
+	width: 0.875em;
+	height: 0.875em;
+	margin-right: 0.25em;
+	vertical-align: -0.125em;
+	background: currentColor;
+	--alert-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+	-webkit-mask: var(--alert-mark) center / contain no-repeat;
+	mask: var(--alert-mark) center / contain no-repeat;
+}
 /* How far you have read or listened: a short bar before the share. */
 .launcher-fact:has(> .launcher-fact-bar) { display: inline-flex; align-items: center; gap: 6px; }
 .launcher-fact:has(> .launcher-fact-bar)::before { margin-right: -6px; }
 .launcher-fact-bar { flex: none; width: 44px; height: 4px; border-radius: 2px; background: var(--hero-search-chip-bg); box-shadow: inset 0 0 0 1px var(--hero-search-chip-border); overflow: hidden; }
 .launcher-fact-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.launcher-detail-chips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--color-content-muted); }
+.launcher-detail-chips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--color-content-dim); }
 .launcher-detail-chips em { font-style: normal; color: var(--color-content-dim); margin-right: 2px; }
 /* Genres and labels are words, not buttons: no pill, a dot between them
    as on the facts line. A person keeps their initials. */
-.launcher-detail-chips .launcher-field-chip:not(:has(> b)) { padding: 0; border-radius: 0; background: none; font-size: var(--text-label); }
+.launcher-detail-chips .launcher-field-chip:not(:has(> b)) { padding: 0; border-radius: 0; background: none; font-size: var(--text-sm); }
 .launcher-detail-chips .launcher-field-chip:not(:has(> b)) + .launcher-field-chip:not(:has(> b))::before { content: '·'; margin: 0; opacity: 0.6; }
 .launcher-detail-fields {
 	display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px;
 	/* Plain rows, no box and no hairline: the gap alone sets them apart. */
-	margin: 16px 20px 0; font-size: var(--text-label);
+	margin: 16px 20px 0; font-size: var(--text-sm);
 }
-.launcher-detail-fields dt { font-weight: 500; color: var(--color-content-dim); }
+.launcher-detail-fields dt { font-weight: 400; color: var(--color-content-dim); }
 /* A row's note: a quieter line under its value (a file's size). */
-.launcher-field-note { flex-basis: 100%; font-size: var(--text-caption); color: var(--color-content-dim); overflow-wrap: anywhere; }
+.launcher-field-note { flex-basis: 100%; font-size: var(--text-xs); color: var(--color-content-dim); overflow-wrap: anywhere; }
 /* A note in parts ("ƒ/1.6 · 1/2538 s · ISO 50") breaks only between them,
    and the dot of a part that starts a line is clipped, as in the facts line. */
 .launcher-field-parts { display: flex; flex-wrap: wrap; margin-left: -17px; clip-path: inset(0 0 0 17px); }
@@ -2430,33 +2527,35 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-field-parts > span::before { content: '·'; display: inline-block; width: 17px; margin-left: -17px; text-align: center; opacity: 0.6; }
 .launcher-detail-fields dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; color: var(--color-content-muted); min-width: 0; }
 .launcher-field-value, .launcher-field-chip { display: inline-flex; align-items: center; gap: 6px; }
+/* A long unbroken value (a camera's file name) wraps inside the pane instead of running past its edge. */
+.launcher-field-value { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .launcher-field-value.is-warn { color: var(--warn-text); }
 .launcher-field-value i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--hero-search-chip-border); }
 /* One chip wherever it sits, under the title or in a row: a filled pill in
    caption type (docs/design-system.md, Pill / chip), with a dot only when the
    source gives a colour, or a person's initials. It never wraps inside: a
    long one ends in an ellipsis, and its whole text shows on hover. */
-.launcher-field-chip { max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--text-caption); font-weight: 500; line-height: 1.5; background: var(--hero-search-chip-bg); color: var(--color-content-muted); white-space: nowrap; }
+.launcher-field-chip { max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 400; line-height: 1.5; background: var(--hero-search-chip-bg); color: var(--color-content-dim); white-space: nowrap; }
 .launcher-field-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .launcher-field-chip i { width: 6px; height: 6px; box-shadow: none; }
 /* Tags under a title look like a recipe's or a memo's, the dot in their colour. */
-.launcher-field-chip b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -4px; border-radius: 50%; font-size: var(--text-micro); font-weight: 500; background: var(--hero-search-chip-border); }
+.launcher-field-chip b { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: -4px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; background: var(--hero-search-chip-border); }
 /* A work item's comments under its text: a name and time, then the comment. */
 /* Comments under a hairline, each on its own faint card in smaller type, so
    they read as replies and not as more of the description. */
 .launcher-detail-comments { max-width: 72ch; margin: 24px 20px 0; padding-top: 16px; border-top: 1px solid var(--hero-search-chip-border); display: flex; flex-direction: column; gap: 8px; }
-.launcher-detail-comments h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: var(--text-label); font-weight: 600; color: var(--color-content-muted); }
+.launcher-detail-comments h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: var(--text-sm); font-weight: 600; color: var(--color-content-muted); }
 .launcher-detail-comments h4 span { font-weight: 500; color: var(--color-content-dim); }
 .launcher-detail-comments article { padding: 10px 12px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); }
-.launcher-detail-comments header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: var(--text-caption); font-weight: 500; color: var(--color-content); }
-.launcher-detail-comments header b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: var(--text-micro); font-weight: 500; color: var(--color-content-dim); background: var(--hero-search-chip-border); }
+.launcher-detail-comments header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: var(--text-xs); font-weight: 500; color: var(--color-content); }
+.launcher-detail-comments header b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); background: var(--hero-search-chip-border); }
 .launcher-detail-comments time { font-weight: 400; color: var(--color-content-dim); }
-.launcher-detail-comments .launcher-detail-md { margin: 0 0 0 28px; font-size: var(--text-caption); line-height: 1.55; color: var(--color-content-dim); }
+.launcher-detail-comments .launcher-detail-md { margin: 0 0 0 28px; font-size: var(--text-xs); line-height: 1.55; color: var(--color-content-dim); }
 .launcher-detail-comments .launcher-detail-md > :last-child { margin-bottom: 0; }
 .launcher-detail-prose .launcher-detail-comments { margin: 16px 0 0; }
-.launcher-detail-md { max-width: 72ch; margin: 18px 20px 0; font-size: var(--text-body); line-height: 1.55; color: var(--color-content-muted); overflow-wrap: anywhere; }
+.launcher-detail-md { max-width: 72ch; margin: 18px 20px 0; font-size: var(--text-sm); line-height: 1.55; color: var(--color-content-muted); overflow-wrap: anywhere; }
 .launcher-detail-md > :first-child { margin-top: 0; }
-.launcher-detail-md :is(h1, h2, h3, h4, h5, h6) { font-size: var(--text-label); font-weight: 600; margin: 16px 0 6px; color: var(--color-content); }
+.launcher-detail-md :is(h1, h2, h3, h4, h5, h6) { font-size: var(--text-sm); font-weight: 600; margin: 16px 0 6px; color: var(--color-content); }
 .launcher-detail-md p, .launcher-detail-md ul, .launcher-detail-md ol, .launcher-detail-md pre, .launcher-detail-md blockquote { margin: 0 0 10px; }
 .launcher-detail-md ul, .launcher-detail-md ol { padding-left: 20px; }
 .launcher-detail-md ul { list-style: disc; }
@@ -2484,9 +2583,13 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-md input[type='checkbox']:disabled { cursor: default; }
 .launcher-detail-md a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .launcher-detail-md img { max-width: 100%; border-radius: var(--radius-md); }
-.launcher-detail-md code { font-size: var(--text-label); padding: 1px 4px; border-radius: var(--radius-sm); background: var(--hero-search-chip-border); }
+.launcher-detail-md code { font-size: var(--text-sm); padding: 1px 4px; border-radius: var(--radius-sm); background: var(--hero-search-chip-border); }
 .launcher-detail-md pre { padding: 10px 12px; border-radius: var(--radius-md); background: var(--hero-search-chip-bg); overflow-x: auto; }
 .launcher-detail-md pre code { padding: 0; background: none; }
+/* A table (a README's): columns apart, a hairline under each row. */
+.launcher-detail-md table { border-collapse: collapse; margin: 0 0 10px; font-size: var(--text-sm); }
+.launcher-detail-md :is(th, td) { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--hero-search-chip-border); }
+.launcher-detail-md th { font-weight: 600; color: var(--color-content); }
 .launcher-detail-md blockquote { padding-left: 12px; border-left: 3px solid var(--hero-search-chip-border); color: var(--color-content-dim); }
 .launcher-detail-md li.is-saving, .launcher-detail-md li.is-saving:has(> input:checked),
 .launcher-detail-md li.is-error, .launcher-detail-md li.is-error:has(> input:checked) { color: var(--color-content-muted); text-decoration: none; }
@@ -2495,11 +2598,13 @@ body.search-active .launcher-host { z-index: 40; }
 /* A recipe: ingredients beside the steps on a wide panel, above them on a phone.
    The facts line's text size (0.75rem), and plain rows: no hairlines between
    the ingredients, the gap alone sets them apart. */
-.launcher-detail-recipe { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px; margin: 0 0 4px; font-size: var(--text-label); line-height: 1.6; color: var(--color-content-muted); }
+.launcher-detail-recipe { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px; margin: 0 0 4px; font-size: var(--text-sm); line-height: 1.6; color: var(--color-content-muted); }
 /* Each heading has its count on the right ("for 4", "5 steps"). */
 .launcher-detail-recipe:has(> section:only-child) { grid-template-columns: minmax(0, 1fr); }
-.launcher-detail-recipe h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; font-size: var(--text-label); font-weight: 600; color: var(--color-content-muted); }
-.launcher-detail-recipe h4 span { font-weight: 500; color: var(--color-content-dim); }
+/* Three levels: Ingredients and Steps a size up in full colour, their
+   parts (Gravy, To finish) as small dim group labels, then the lines. */
+.launcher-detail-recipe h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: var(--text-base); font-weight: 600; color: var(--color-content); }
+.launcher-detail-recipe h4 span { font-size: var(--text-xs); font-weight: 400; color: var(--color-content-dim); }
 /* Who the ingredients serve, or what they make, after a person glyph. */
 /* The number keeps the heading's baseline: only the glyph centres on it. */
 .launcher-detail-serves { display: inline-flex; align-items: baseline; gap: 5px; }
@@ -2509,17 +2614,14 @@ body.search-active .launcher-host { z-index: 40; }
 /* A wrapped ingredient's second line hangs under its first word, and the amount leads in bold. */
 .launcher-detail-recipe ul li { padding: 5px 0 5px 1.5em; text-indent: -1.5em; }
 .launcher-detail-recipe ul li b { font-weight: 600; color: var(--color-content); }
-.launcher-detail-recipe li.is-section { padding: 14px 0 4px; text-indent: 0; font-size: var(--text-label); font-weight: 600; color: var(--color-content-muted); }
+.launcher-detail-recipe li.is-section { padding: 14px 0 2px; text-indent: 0; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); }
 .launcher-detail-recipe ol { counter-reset: step; }
 .launcher-detail-recipe ol li:not(.is-section) { counter-increment: step; position: relative; max-width: 68ch; padding: 0 0 14px 34px; }
-.launcher-detail-recipe ol li:not(.is-section)::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--text-caption); font-weight: 500; background: var(--hero-search-chip-bg); border: 1px solid var(--hero-search-chip-border); }
-.launcher-detail-recipe ol li.is-section { padding: 4px 0 10px; }
+.launcher-detail-recipe ol li:not(.is-section)::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--text-xs); font-weight: 500; color: var(--color-content-dim); background: var(--hero-search-chip-bg); border: 1px solid var(--hero-search-chip-border); }
+.launcher-detail-recipe ol li.is-section { padding: 4px 0 8px; }
 .launcher-detail-recipe ol li b { display: block; font-weight: 600; color: var(--color-content); }
 /* The ingredients stay at the top while the steps scroll: a list longer than
    the view scrolls on its own, so they never ride up with the steps. */
-/* A two-column recipe takes the panel's full height, so the body has a height of its own to scroll in. */
-.launcher-panel:has(.launcher-detail-recipe > section + section) { height: var(--results-max-h, 60vh); }
-.launcher-detail-main:has(.launcher-detail-recipe > section + section) { container-type: size; }
 /* One scroll for the recipe, its bar at the panel's edge clear of the text; the ingredients scroll under the pointer with no bar, the fade at their foot shows there is more. An album's songs scroll the same way. */
 .launcher-detail.is-reader .launcher-detail-split,
 .launcher-detail-split:has(.launcher-detail-recipe > section + section),
@@ -2527,7 +2629,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail.is-reader .launcher-detail-main,
 .launcher-detail-main:has(.launcher-detail-recipe > section + section),
 .launcher-detail-main:has(.launcher-detail-tracks) { padding-right: 28px; }
-.launcher-detail-recipe > section:first-child { position: sticky; top: 0; align-self: start; max-height: calc(100cqh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); }
+.launcher-detail-recipe > section:first-child { position: sticky; top: 0; align-self: start; max-height: calc(var(--results-max-h, 60vh) - 140px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent); }
 @media (max-width: 640px) {
 	.launcher-detail.is-reader .launcher-detail-split,
 	.launcher-detail-split:has(.launcher-detail-recipe > section + section),
@@ -2539,7 +2641,7 @@ body.search-active .launcher-host { z-index: 40; }
    columns, plain rows that tint on hover when they play. A row stays
    inside its list: wider, it gave the pane a sideways scrollbar. No
    heading: the song count is already in the facts beside the cover. */
-.launcher-detail-tracks { margin: 0 0 4px; font-size: var(--text-label); color: var(--color-content-muted); }
+.launcher-detail-tracks { margin: 0 0 4px; font-size: var(--text-sm); color: var(--color-content-muted); }
 .launcher-detail-tracks ol { margin: 0; padding: 0; list-style: none; }
 .launcher-detail-track { display: grid; grid-template-columns: 22px minmax(0, 3fr) minmax(0, 2fr) auto; align-items: baseline; gap: 12px; width: 100%; padding: 6px 8px; margin: 0; box-sizing: border-box; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; }
 button.launcher-detail-track { cursor: pointer; }
@@ -2552,17 +2654,17 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 @media (max-width: 640px) {
 	.launcher-detail-track { grid-template-columns: 22px minmax(0, 1fr) auto; row-gap: 0; }
 	.launcher-detail-track-title { grid-column: 2; grid-row: 1; }
-	.launcher-detail-track-artist { grid-column: 2; grid-row: 2; font-size: var(--text-caption); }
+	.launcher-detail-track-artist { grid-column: 2; grid-row: 2; font-size: var(--text-xs); }
 	.launcher-detail-track-time { grid-column: 3; grid-row: 1; }
 }
 .launcher-check-spin { display: inline-block; width: 13px; height: 13px; margin: 0 9px 0 1px; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--hero-search-chip-border); border-top-color: var(--accent); animation: launcher-check-spin 0.8s linear infinite; }
 @keyframes launcher-check-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .launcher-check-spin { animation-duration: 2.4s; } }
-.launcher-check-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 3px 0 0 23px; font-size: var(--text-caption); color: var(--warn-text); }
+.launcher-check-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 3px 0 0 23px; font-size: var(--text-xs); color: var(--warn-text); }
 .launcher-check-error button { white-space: nowrap; font: inherit; font-weight: 500; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.launcher-progress { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-caption); font-variant-numeric: tabular-nums; color: var(--color-content-dim); white-space: nowrap; }
+.launcher-progress { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--color-content-dim); white-space: nowrap; }
 .launcher-progress svg { width: 12px; height: 12px; }
-.launcher-progress.is-done { color: #4ade80; }
+.launcher-progress.is-done { color: var(--success-text); }
 .theme-light .launcher-progress.is-done { color: #15803d; }
 
 /* Footer bar */
@@ -2574,7 +2676,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	height: 40px;
 	padding: 0 8px 0 14px;
 	border-top: 1px solid var(--hero-search-border);
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--hero-search-text-dim);
 }
@@ -2585,7 +2687,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	gap: 6px;
 	padding: 4px 6px;
 	border: none;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--hero-search-text-strong);
 	font: inherit;
@@ -2606,7 +2708,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	color: var(--hero-search-text-dim);
 	/* System font: the bundled mono subset has no ↵ ⌘ ⇧ glyphs. */
 	font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-	font-size: var(--text-micro);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	line-height: 1;
 }
@@ -2620,7 +2722,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	z-index: 2;
 	width: min(280px, calc(100% - 16px));
 	padding: 6px;
-	border-radius: 12px;
+	border-radius: var(--radius-md);
 	/* Safari drops a blur nested in the blurred panel, so the text behind
 	   showed through the tint alone: a near-opaque base under it. */
 	background: linear-gradient(var(--glass-menu-bg), var(--glass-menu-bg)), rgba(20, 20, 24, 0.9);
@@ -2632,7 +2734,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 .theme-light .launcher-actions { background: linear-gradient(var(--glass-menu-bg), var(--glass-menu-bg)), rgba(255, 255, 255, 0.9); }
 .launcher-actions-title {
 	padding: 6px 8px 6px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	color: var(--hero-search-text-dim);
 	white-space: nowrap;
@@ -2648,11 +2750,11 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	min-height: 34px;
 	padding: 6px 8px;
 	border: none;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--hero-search-text-strong);
 	font: inherit;
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	text-align: left;
 	cursor: pointer;
 }
@@ -2662,7 +2764,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 /* Inputs at 16px on phones so iOS doesn't zoom on focus. */
 .hero-search-input { font-size: 16px; text-overflow: ellipsis; }
 @media (min-width: 768px) {
-	.hero-search-input { font-size: var(--text-reading); }
+	.hero-search-input { font-size: var(--text-base); }
 }
 /* The open palette rises toward the top of the viewport (SearchBar sets
    --search-lift) so results get the screen height: on phones, right up
@@ -2677,23 +2779,22 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 }
 
 /* ── Phones: search above the apps ─────────────────────────────
-   The bar sits in the page under the clock and weather, and its results
-   open downward as a separate card, clear of the on-screen keyboard. The
-   account button floats in the bottom-right corner. */
+   The bar sits in the page under the clock, and its results open
+   downward as a separate card, clear of the on-screen keyboard. */
 @media (max-width: 767px) {
-	.hero-area { margin-top: 0; margin-bottom: 1.5rem; }
+	.hero-area { margin-top: clamp(1.25rem, 4dvh, 2.5rem); margin-bottom: 0.5rem; }
 	.hero-search-form {
-		border-radius: 16px;
+		border-radius: var(--radius-lg);
 		box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.55);
 	}
 	.hero-search.is-open .hero-search-form {
-		border-radius: 16px;
+		border-radius: var(--radius-lg);
 		border-bottom-color: var(--hero-search-border);
 	}
 	.hero-search .launcher-panel,
 	.hero-search.is-open .launcher-panel {
 		margin-top: 8px !important;
-		border-radius: 16px !important;
+		border-radius: var(--radius-lg) !important;
 		border-top: 1px solid var(--hero-search-border) !important;
 	}
 	.launcher-footer-hint { display: none; }
@@ -2707,16 +2808,43 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	.launcher-footer kbd, .launcher-actions kbd { display: none; }
 }
 @keyframes launcher-spin { to { transform: rotate(360deg); } }
-/* The account button: a circle in its menu's glass, with the thin ring the
-   player draws round its cover in place of the glass border. */
-.glass-card.account-button {
-	border: 2px solid color-mix(in srgb, var(--color-content) 12%, transparent);
+/* The corner actions, Settings top right and Edit bottom right: bare
+   icons (.icon-only) drawn with a heavier line, so they hold their own
+   on a photo. Brighter than the footer's text; on hover they take the
+   header triggers' box (see .header-trigger), and negative margins keep
+   that box from moving the page's edge. On a photo
+   the label keeps the page's text shadow and the icon gets it as a drop
+   shadow. */
+.corner-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin: -0.375rem -0.625rem;
+	padding: 0.375rem 0.625rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--color-content);
+	font-family: inherit;
+	font-size: var(--text-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
 }
-/* Mobile account button: bottom-right, above the home indicator. */
-.dock-account {
-	right: 12px;
-	bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-}
+.corner-action svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; stroke-width: 2; }
+.corner-action.icon-only { margin: -0.375rem; padding: 0.375rem; }
+/* Edit is the quieter of the two: a smaller pencil at the bottom. */
+.dashboard-footer .corner-action svg { width: 0.875rem; height: 0.875rem; }
+/* A newer Holm: a red dot on Settings' corner and beside About. */
+.corner-action { position: relative; }
+.update-dot { position: absolute; top: 0.125rem; right: 0.125rem; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #ef4444; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.update-dot.inline { position: static; display: inline-block; vertical-align: middle; margin-left: 0.375rem; box-shadow: none; }
+.corner-action:hover { background: var(--input-bg); border-color: var(--glass-border); }
+.corner-action:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
+.wallpaper-active .corner-action,
+.wallpaper-active .dashboard-footer .corner-action { color: #fff; text-shadow: var(--text-shadow-photo); }
+.wallpaper-active .corner-action svg { filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 
 /* SVG key glyphs (Keys.svelte) — sized to the kbd's text. */
 .kbd-glyph { width: 0.95em; height: 0.95em; flex-shrink: 0; }
@@ -2734,8 +2862,8 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	padding: 12px 14px 10px;
 	border-bottom: 1px solid var(--color-border-card, rgba(255, 255, 255, 0.08));
 }
-.tile-menu-name { font-size: var(--text-body); font-weight: 600; color: var(--color-content); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-menu-host { font-size: var(--text-caption); color: var(--color-content-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-menu-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-menu-host { font-size: var(--text-xs); color: var(--color-content-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-menu-health {
 	padding: 12px 14px 10px;
 	border-bottom: 1px solid var(--color-border-card, rgba(255, 255, 255, 0.08));
@@ -2746,19 +2874,19 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: var(--text-caption);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	line-height: 1;
 }
-.health-brief-state i { width: 8px; height: 8px; border-radius: 9999px; flex-shrink: 0; }
-.health-brief-state.health-down { color: #ef4444; }
-.health-brief-state.health-down i { background: #ef4444; }
-.health-brief-state.health-slow { color: #f59e0b; }
-.health-brief-state.health-slow i { background: #f59e0b; }
+.health-brief-state i { width: 8px; height: 8px; border-radius: var(--radius-pill); flex-shrink: 0; }
+.health-brief-state.health-down { color: var(--warn-text); }
+.health-brief-state.health-down i { background: var(--warn-text); }
+.health-brief-state.health-slow { color: var(--caution-text); }
+.health-brief-state.health-slow i { background: var(--caution-text); }
 .health-brief-state.health-failed { color: var(--color-content-dim); }
 .health-brief-state.health-failed i { box-shadow: inset 0 0 0 1.5px #a1a1aa; }
-.health-brief-title { margin-top: 7px; font-size: var(--text-label); line-height: 1.4; font-weight: 600; color: var(--color-content); }
-.health-brief-rest { margin-top: 2px; font-size: var(--text-caption); line-height: 1.3; color: var(--color-content-muted); }
+.health-brief-title { margin-top: 7px; font-size: var(--text-sm); line-height: 1.4; font-weight: 600; color: var(--color-content); }
+.health-brief-rest { margin-top: 2px; font-size: var(--text-xs); line-height: 1.3; color: var(--color-content-muted); }
 .tile-menu-item {
 	display: flex;
 	align-items: center;
@@ -2767,10 +2895,10 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	margin: 0 6px;
 	padding: 7px 8px;
 	border: none;
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	font: inherit;
-	font-size: var(--text-label);
+	font-size: var(--text-sm);
 	text-align: left;
 	color: var(--color-content-muted);
 	text-decoration: none;
@@ -2796,7 +2924,7 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	padding: 0.1rem 0.55rem;
 	margin: -0.1rem -0.55rem;
 	border: 1px solid transparent;
-	border-radius: 10px;
+	border-radius: var(--radius-md);
 	transition: background 0.15s, border-color 0.15s;
 }
 .header-trigger:hover,
@@ -2805,7 +2933,12 @@ button.launcher-detail-track:hover { background: var(--hero-search-chip-bg); }
 	border-color: var(--glass-border);
 }
 .header-trigger:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
+/* A button drops the inherited text shadow; on a photo the triggers keep
+   the page's, so the weather matches the date beside it, and the glyph
+   takes it as a drop shadow. */
+.wallpaper-active .header-trigger { text-shadow: var(--text-shadow-photo); }
+.wallpaper-active .header-glyph svg { filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 
 /* The reader: an article in one readable column. */
-.launcher-detail.is-reader .launcher-detail-md { max-width: 68ch; margin: 0; font-size: var(--text-reading); line-height: 1.6; }
+.launcher-detail.is-reader .launcher-detail-md { max-width: 68ch; margin: 0; font-size: var(--text-base); line-height: 1.6; }
 .launcher-detail.is-reader .launcher-detail-md img { max-width: 100%; height: auto; border-radius: var(--radius-md); }

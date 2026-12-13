@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Holm: %sveltekit.status%</title>
+	<!-- The fallback for errors outside a page (sign-in among them), so it
+	     can't load the app's stylesheet: the colours, radius and shadow
+	     are the app's tokens, written out. -->
+	<style>
+		body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1rem; box-sizing: border-box; background: #09090b; color: #fafafa; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+		main { width: 100%; max-width: 24rem; padding: 1.5rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3); }
+		p { margin: 0; }
+		.status { font-size: 0.875rem; font-weight: 500; color: #bcbcc4; }
+		h1 { margin: 0.25rem 0 0.5rem; font-size: 1.25rem; font-weight: 600; }
+		.message { font-size: 0.875rem; line-height: 1.5; color: #e4e4e7; }
+		nav { display: flex; gap: 0.5rem; margin-top: 1.5rem; }
+		a { padding: 0.5rem 1rem; border-radius: 10px; font-size: 0.875rem; font-weight: 500; text-decoration: none; border: 1px solid rgba(255, 255, 255, 0.12); color: #e4e4e7; }
+		a:hover { color: #fafafa; }
+		a.primary { background: #fafafa; border-color: transparent; color: #09090b; }
+		a.primary:hover { background: #e4e4e7; }
+		a:focus-visible { outline: 2px solid #e4e4e7; outline-offset: 2px; }
+		@media (prefers-color-scheme: light) {
+			body { background: #ffffff; color: #18181b; }
+			main { border-color: rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.02); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08); }
+			.status { color: #52525b; }
+			.message, a { color: #3f3f46; }
+			a { border-color: rgba(0, 0, 0, 0.15); }
+			a:hover { color: #18181b; }
+			a.primary { background: #18181b; color: #ffffff; }
+			a.primary:hover { background: #27272a; }
+			a:focus-visible { outline-color: #3f3f46; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<p class="status">Error %sveltekit.status%</p>
+		<h1>Something went wrong</h1>
+		<p class="message">%sveltekit.error.message%</p>
+		<nav>
+			<a class="primary" href="/">Back to Holm</a>
+			<a href="/auth/login">Sign in again</a>
+		</nav>
+	</main>
+</body>
+</html>

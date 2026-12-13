@@ -48,6 +48,20 @@
 	const tipsEnabled = siteConfig?.tips?.enabled ?? false;
 	const privacyEnabled = siteConfig?.privacy?.enabled ?? false;
 	const footerEnabled = siteConfig?.branding?.show_footer !== false;
+	// The built-in set credits each photo's photographer. The list loads on
+	// its own, only for that set, so it stays out of the page's first bundle.
+	let wallpaperSet = $state(null);
+	if (browser && siteConfig?.wallpapers?.builtin) {
+		import('$lib/wallpaperSet.js').then((m) => (wallpaperSet = m.WALLPAPERS));
+	}
+	function creditFor(set, wallpaperId, w) {
+		if (!set) return null;
+		const id = Number(wallpaperId);
+		const photo = set[(Number.isInteger(id) && id >= 1 && id <= set.length ? id : w?.today) - 1];
+		if (!photo) return null;
+		const [, author, slug] = photo;
+		return { text: `Photo by ${author} on Unsplash`, href: slug ? `https://unsplash.com/photos/${slug}` : 'https://unsplash.com' };
+	}
 
 	const searchConfigEnabled = siteConfig?.search?.enabled ?? false;
 
@@ -107,6 +121,8 @@
 	// browser downloads the wrong background before hydration swaps it.
 	const viewPrefs = $derived(browser ? $prefs : data.prefs || {});
 	const theme = $derived(viewPrefs.theme || 'auto');
+	const wallpaperShown = $derived(wallpapersEnabled && theme === 'auto' && viewPrefs.wallpaperEnabled !== false);
+	const wallpaperCredit = $derived(creditFor(wallpaperSet, viewPrefs.wallpaperId, siteConfig?.wallpapers));
 	$effect(() => {
 		if (!browser) return;
 		document.body.classList.remove('theme-light', 'theme-dark');
@@ -195,33 +211,24 @@
 		<PasswordChangePrompt ready={onboarded} />
 	{/if}
 	<!-- Dashboard -->
-	{#if wallpapersEnabled && theme === 'auto' && (viewPrefs.wallpaperEnabled !== false)}
+	{#if wallpaperShown}
 		<WallpaperBackground wallpaperId={viewPrefs.wallpaperId || null} />
 	{/if}
 <DynamicFavicon />
-	<div class="w-full max-w-[1200px] min-h-dvh flex flex-col px-16 pb-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-lg:px-12 max-md:px-5 {footerEnabled ? 'max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]' : 'max-md:pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))]'} max-md:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-md:max-w-full max-xs:px-4 max-xs:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] {viewPrefs.iconStyle === 'grayed' ? 'grayed-widgets' : ''} {wallpapersEnabled && theme === 'auto' && viewPrefs.wallpaperEnabled !== false ? 'wallpaper-active' : ''}">
-		<!-- Phones: the footer's line sits level with the floating account
-		     button; with no footer, the bottom padding keeps the last apps
-		     clear of it (12px + 50px button + a gap). -->
-		<!-- Fixed top offset rather than vertical centring: centring would move
-		     the search bar whenever the content grows, e.g. entering edit mode.
-		     The flex-1 spacer below pushes the footer to the viewport bottom. -->
-		<div class="shrink-0 h-[12vh] max-md:hidden"></div>
-		<!-- Phones: share the free height with the spacer above the footer, so
-		     the clock and search come down within a thumb's reach. Capped so the
-		     header starts no lower than a quarter of the screen; a full grid
-		     leaves no free height and this collapses to nothing. -->
-		<div class="hidden max-md:block flex-1 max-h-[calc(25dvh-1.5rem-env(safe-area-inset-top,0px))]"></div>
-		<!-- Fill mode backwards, not both: a filled opacity animation keeps the
-		     wrapper a backdrop root, and the weather menu's glass inside it
-		     would stop blurring the search bar below. -->
-		<div class="dashboard-header-wrap animate-fade-in [animation-fill-mode:backwards]">
-			<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled} />
-
-		</div>
+	<!-- Full width, so the corner row and the footer sit on the screen's
+	     corners at one inset. The clock sits at the top (from the header),
+	     with the search bar and the apps under it (from the launcher). -->
+	<div class="w-full min-h-dvh flex flex-col px-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] {viewPrefs.iconStyle === 'grayed' ? 'grayed-widgets' : ''} {wallpaperShown ? 'wallpaper-active' : ''} position-{viewPrefs.layoutPosition || 'top'}">
+		<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled}>
+			{#snippet actions()}
+				<SettingsButton bind:open={menuOpen} onmanageapps={customizationEnabled ? () => openConfigure() : null} showAuth={authEnabled} />
+			{/snippet}
+		</Header>
 		<!-- Backwards fill only: a fade held at its end keeps the host a backdrop
-		     root, and the palette's blur then stops at it (the clock showed through). -->
-		<div class="launcher-host animate-fade-in-up [animation-fill-mode:backwards] [animation-delay:75ms] relative z-20">
+		     root, and the palette's blur then stops at it (the clock showed through).
+		     Its width and side padding are the old page column's, so the app
+		     grid's cells keep their size. -->
+		<div class="launcher-host w-full max-w-[1152px] mx-auto px-10 max-lg:px-6 max-md:px-1 max-xs:px-0 animate-fade-in-up [animation-fill-mode:backwards] [animation-delay:75ms] relative z-20">
 			<WidgetGrid bind:guideApp bind:editMode {searchEnabled} {customizationEnabled} onSettingsOpen={openConfigure} />
 		</div>
 		<!-- Inline help tips disabled for now — revisit once the palette
@@ -231,17 +238,21 @@
 				<InlineTip onsetup={(appName) => { guideApp = tipApps[appName] || null; }} />
 			</div>
 		{/if}
-		<div class="flex-1"></div>
-		{#if footerEnabled}
+		<div class="page-end-space flex-1"></div>
+		{#if footerEnabled || customizationEnabled || (wallpaperShown && wallpaperCredit)}
 			<div class="opacity-0 animate-fade-in [animation-fill-mode:both] [animation-delay:300ms]">
-				<Footer onOpenPrivacy={privacyEnabled ? () => privacyOpen = true : null} />
+				<Footer
+					brand={footerEnabled}
+					onOpenPrivacy={footerEnabled && privacyEnabled ? () => privacyOpen = true : null}
+					credit={wallpaperShown && viewPrefs.wallpaperCredit !== false ? wallpaperCredit : null}
+					onEdit={customizationEnabled && !editMode ? () => (editMode = true) : null}
+				/>
 			</div>
 		{/if}
 	</div>
 	{#if privacyEnabled}
 		<PrivacyTerms bind:open={privacyOpen} standalone />
 	{/if}
-	<SettingsButton bind:open={menuOpen} onmanageapps={customizationEnabled ? () => openConfigure() : null} showAuth={authEnabled} />
 	{#if customizationEnabled}
 		<ManageApps bind:open={manageAppsOpen} integration={manageAppsIntegration} />
 	{/if}

@@ -115,6 +115,9 @@ test('plain search: photos become a line, failed apps leave the order', () => {
 	assert.deepEqual(out.sections.map((s) => s.id), ['p-docs']);
 	assert.deepEqual(out.lines.map((l) => [l.section.id, l.reason, l.count]), [['p-photos', 'show', 1]]);
 	assert.deepEqual(out.failed.map((s) => s.id), ['p-plane']);
+	// No photos, or none yet, offers no line.
+	assert.deepEqual(arrangePlainSearch('zzqx', [section('p-photos', 'image', [], { layout: 'grid' })]).lines, []);
+	assert.deepEqual(arrangePlainSearch('rivian', [section('p-photos', 'image', [{ key: 'p1' }], { layout: 'grid', loading: true })]).lines, []);
 	// Opened in place, the photos are a section again.
 	const shown = arrangePlainSearch('rivian', [section('p-photos', 'image', [{ key: 'p1' }], { layout: 'grid' })], new Set(['p-photos']));
 	assert.deepEqual(shown.sections.map((s) => s.id), ['p-photos']);

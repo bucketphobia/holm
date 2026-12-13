@@ -254,10 +254,11 @@
 			[provider.providerId]: { ...(providerResults[provider.providerId] || {}), loading: true, error: '' }
 		};
 		try {
+			// One past the 24 a scope shows, so a 25th says there are more ("More in …").
 			const res = await fetch('/api/search', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ provider: provider.providerId, query: q, limit: 24, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(filter ? { filter: filter.params } : {}) }),
+				body: JSON.stringify({ provider: provider.providerId, query: q, limit: 25, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(filter ? { filter: filter.params } : {}) }),
 				signal
 			});
 			if (!res.ok) {
@@ -649,7 +650,9 @@
 		download: detailView.data?.download?.href?.startsWith(`/api/integrations/${detailView.p.integrationId}/proxy/`)
 			? { label: detailView.data.download.label || 'Download', busy: !!detailView.downloading, error: detailView.downloadError || '', run: downloadFile }
 			: null,
-		toggles: (detailView.data?.toggles || []).map((t) => ({ ...t, busy: !!detailView.togglesBusy?.[t.key], run: () => flipToggle(t) }))
+		toggles: (detailView.data?.toggles || []).map((t) => ({ ...t, busy: !!detailView.togglesBusy?.[t.key], run: () => flipToggle(t) })),
+		// A view that failed to load asks again.
+		retry: () => openDetail(detailView.key, detailView.p, detailView.r)
 	});
 
 	function appItem(app) {
@@ -662,7 +665,6 @@
 			subtitle: app.subtitle || host,
 			appIcon: app.icon ?? null,
 			tags: app.tags,
-			accessory: 'App',
 			url: app.url,
 			actions: linkActions(key, app.url, openAppsInNewTab)
 		};
@@ -674,7 +676,6 @@
 			title: a.label,
 			subtitle: a.bang ? `!${a.bang}${a.arg ? ' ' + a.arg : ''}` : '',
 			svg: a.icon,
-			accessory: 'Command',
 			actions: [{ label: 'Run command', run: () => runAction(a) }]
 		};
 	}
@@ -884,8 +885,10 @@
 				layout,
 				kind,
 				loading: !!data.loading && (q.length >= 3 || !!activeFilter),
-				// Videos hold their row with three grey tiles until the first ones land.
-				skeleton: layout === 'video' && !!data.loading && (q.length >= 3 || !!activeFilter) && !results.length,
+				// Videos hold their row with three grey tiles until the first ones
+				// land. A list app gets three grey rows only when the search is
+				// scoped to it: across every app they stacked up, then shrank away.
+				skeleton: (layout === 'video' || (layout === 'list' && !!activeScope)) && !!data.loading && (q.length >= 3 || !!activeFilter) && !results.length,
 				error: data.error || '',
 				// A rejected key opens the app's card in Configure.
 				configure: data.error && data.rejected ? () => { inlineOpen = false; onSettingsOpen(p.integrationId); } : null,
@@ -1398,7 +1401,7 @@
 		<svg class="text-content-dim shrink-0 w-4 h-4 md:w-5 md:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
 
 		{#if activeIntegration}
-			<span class="scope-chip flex items-center gap-1 shrink-0 ml-2 text-caption font-mono px-2 py-1 rounded-lg border">
+			<span class="scope-chip flex items-center gap-1 shrink-0 ml-2 text-xs font-mono px-2 py-1 rounded-lg border">
 				{#if activeIntegration.icon}<AppIcon icon={resolveIcon(activeIntegration.icon)} name={scopeName} size="w-3.5 h-3.5" iconStyle={$prefs.iconStyle || 'colored'} />{/if}{scopeName}{#if activeFilter}<span class="text-content-dim" aria-hidden="true">›</span>{activeFilter.label}{/if}
 				<button
 					type="button"
@@ -1434,7 +1437,7 @@
 		{#if query}
 			<button type="button" class="clear-btn text-sm md:text-base bg-transparent border-none cursor-pointer px-1" aria-label="Clear search" onclick={() => { query = ''; inputEl?.focus(); }}>&times;</button>
 		{:else}
-			<kbd class="hero-search-kbd hidden md:inline-flex items-center gap-0.5 text-micro font-medium py-1 px-2 rounded border font-mono shrink-0">{#if macKeys}<svg class="kbd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Command"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z"/></svg>{:else}Ctrl&nbsp;{/if}K</kbd>
+			<kbd class="hero-search-kbd hidden md:inline-flex items-center gap-0.5 text-xs font-medium py-1 px-2 rounded-sm border font-mono shrink-0">{#if macKeys}<svg class="kbd-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Command"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z"/></svg>{:else}Ctrl&nbsp;{/if}K</kbd>
 		{/if}
 		<!-- One thin line while an app is still searching, so "still looking"
 		     and "found nothing" don't look the same. -->

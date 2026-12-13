@@ -23,7 +23,7 @@
 		pointer-events: none;
 	}
 	.corner-stack > :global(*) { pointer-events: auto; }
-	/* Phones: the account button is in the bottom-right corner, so sit just above it. */
+	/* Phones: clear of the footer's two lines (the wallpaper credit over brand and Edit). */
 	@media (max-width: 767px) {
 		.corner-stack { right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
 	}

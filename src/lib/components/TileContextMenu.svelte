@@ -69,7 +69,7 @@
 <div
 	bind:this={menuEl}
 	use:portal
-	class="tile-menu fixed z-50 glass-card menu-surface rounded-xl shadow-theme w-[240px] animate-context-in"
+	class="tile-menu fixed z-50 glass-card menu-surface rounded-xl shadow-lift w-[240px] animate-context-in"
 	style="visibility: hidden;"
 	role="menu"
 	aria-label="{app.name} options"

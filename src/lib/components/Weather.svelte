@@ -1,5 +1,5 @@
 <script>
-	import { WEATHER_MAP } from '$lib/constants.js';
+	import { weatherInfo as infoFor } from '$lib/constants.js';
 	import { prefs } from '$lib/stores/prefs.js';
 	import { searchPlaces } from '$lib/weather.js';
 	import { temperature, TEMP_UNITS, DEFAULT_TEMP_UNIT } from '$lib/units.js';
@@ -22,10 +22,10 @@
 	let busy = $state(false);
 
 	const weatherInfo = $derived(
-		weatherData ? (WEATHER_MAP[weatherData.code] || [null, 'Unknown']) : null
+		weatherData ? infoFor(weatherData.code, weatherData.isDay) : null
 	);
 	const laterInfo = $derived(
-		weatherData?.later ? (WEATHER_MAP[weatherData.later.code] || [null, 'Unknown']) : null
+		weatherData?.later ? infoFor(weatherData.later.code, weatherData.later.isDay) : null
 	);
 	// The "later" forecast is a fixed few hours ahead; in the evening that
 	// lands after midnight, where "later today" would be wrong.
@@ -156,26 +156,20 @@
 </script>
 
 {#if !hasLocation || weatherInfo || weatherLoaded}
-	<div class="relative shrink-0" bind:this={rootEl}>
+	<div class="relative shrink-0 flex" bind:this={rootEl}>
 		<button
 			bind:this={pillEl}
-			class="header-trigger items-center animate-fade-in max-md:leading-7 gap-1.5 text-body max-md:text-caption font-medium text-content font-mono bg-transparent cursor-pointer"
+			class="header-trigger items-center animate-fade-in gap-1.5 font-medium text-content font-mono bg-transparent cursor-pointer"
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			title="Weather and units"
 			onclick={toggle}
 		>
 			{#if weatherInfo}
-				<!-- Phones: the clock's row centres a bigger font, so its baseline
-				     sits 2px lower; drop the temperature onto it. -->
-				<span class="header-glyph weather-glyph opacity-85 max-md:translate-y-0.5">{@html weatherInfo[0]}</span>
-				<span class="tabular-nums max-md:translate-y-0.5">
+				<span class="header-glyph weather-glyph opacity-85">{@html weatherInfo[0]}</span>
+				<span class="tabular-nums">
 					<AnimatedNumber value={degrees(weatherData.temp)} />&deg;
 				</span>
-				{#if locationName}
-					<span class="text-content-muted hidden md:inline">·</span>
-					<span class="text-content-muted hidden md:inline">{locationName}</span>
-				{/if}
 			{:else}
 				<svg class="header-glyph opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
 				<span class="text-content-muted">{hasLocation ? locationName || 'Weather unavailable' : 'Set location'}</span>
@@ -184,7 +178,7 @@
 
 		{#if open}
 			<div
-				class="weather-menu absolute right-0 top-full mt-2 z-[70] w-[18rem] max-w-[calc(100vw-2rem)] glass-card menu-surface rounded-xl shadow-theme animate-menu-up font-normal text-label font-mono text-content overflow-hidden"
+				class="weather-menu absolute left-0 text-left top-full mt-2 z-[70] w-[18rem] max-w-[calc(100vw-2rem)] glass-card menu-surface rounded-xl shadow-lift animate-menu-up text-sm font-mono text-content overflow-hidden"
 				bind:this={menuEl}
 				role="dialog"
 				aria-label="Weather and location"
@@ -200,7 +194,7 @@
 					<svg class="w-4 h-4 shrink-0 mt-0.5 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
 					<div class="min-w-0">
 						<div class="truncate">{locationName ? `Weather for ${locationName}` : 'Weather for your area'}</div>
-						<div class="text-caption text-content-dim">{sourceLabel}</div>
+						<div class="text-xs text-content-dim">{sourceLabel}</div>
 					</div>
 				</div>
 				{/if}
@@ -211,7 +205,7 @@
 				{/if}
 				<div class="py-1 {hasLocation ? 'border-t border-border-card' : ''}">
 					<button
-						class="flex items-center gap-2.5 w-full px-4 py-2.5 text-left bg-transparent border-none cursor-pointer text-content font-mono text-label hover:bg-surface-card-hover disabled:opacity-60 disabled:cursor-default"
+						class="flex items-center gap-2.5 w-full px-4 py-2.5 text-left bg-transparent border-none cursor-pointer text-content font-mono text-sm hover:bg-surface-card-hover disabled:opacity-60 disabled:cursor-default"
 						disabled={busy}
 						onclick={detect}
 					>
@@ -220,7 +214,7 @@
 					</button>
 					{#if hasLocation}
 						<button
-							class="flex items-center gap-2.5 w-full px-4 py-2.5 text-left bg-transparent border-none cursor-pointer text-content font-mono text-label hover:bg-surface-card-hover"
+							class="flex items-center gap-2.5 w-full px-4 py-2.5 text-left bg-transparent border-none cursor-pointer text-content font-mono text-sm hover:bg-surface-card-hover"
 							onclick={() => setLocation({ lat: null, lon: null, locationSource: null, locationName: null })}
 						>
 							<svg class="w-4 h-4 shrink-0 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -229,7 +223,7 @@
 					{/if}
 				</div>
 				<form class="px-4 pt-2 pb-3 border-t border-border-card" onsubmit={search}>
-					<label for="weather-address" class="block mb-1.5 text-caption text-content-muted">Set custom address</label>
+					<label for="weather-address" class="block mb-1.5 text-xs text-content-muted">Set custom address</label>
 					<div class="relative">
 						<input
 							id="weather-address"
@@ -239,7 +233,7 @@
 							aria-activedescendant={results.length ? `weather-place-${active}` : undefined}
 							oninput={onAddressInput}
 							onkeydown={onAddressKeydown}
-							class="w-full min-w-0 pr-8 bg-surface-input border border-border-input rounded-lg px-3 py-2 text-label text-content font-mono placeholder:text-content-dim outline-none focus:border-border-pill"
+							class="w-full min-w-0 pr-8 bg-surface-input border border-border-input rounded-md px-3 py-2 text-sm text-content font-mono placeholder:text-content-dim outline-none bloom-focus"
 							placeholder="City or address"
 							autocomplete="off"
 							bind:value={query}
@@ -257,7 +251,7 @@
 									id="weather-place-{i}"
 									role="option"
 									aria-selected={i === active}
-									class="w-full px-2 py-2 rounded-lg cursor-pointer text-content font-mono text-caption {i === active ? 'bg-surface-card-hover' : ''}"
+									class="w-full px-2 py-2 rounded-lg cursor-pointer text-content font-mono text-xs {i === active ? 'bg-surface-card-hover' : ''}"
 									onpointermove={() => (active = i)}
 									onmousedown={(e) => e.preventDefault()}
 									onclick={() => pick(r)}
@@ -266,7 +260,7 @@
 						</ul>
 					{/if}
 					{#if status}
-						<p class="mt-2 mb-0 text-caption text-content-muted" role="status">{status}</p>
+						<p class="mt-2 mb-0 text-xs text-content-muted" role="status">{status}</p>
 					{/if}
 				</form>
 			</div>
@@ -275,8 +269,10 @@
 {/if}
 
 <style>
-	/* Phones show no city, so the icon carries the pill. */
-	@media (max-width: 767px) {
-		.weather-glyph { width: 1.5em; height: 1.5em; }
-	}
+	/* No lift: the weather icon centres on the digits, which ride higher
+	   than the line box's middle. */
+	.weather-glyph { transform: none; }
+	/* Beside the date the icon takes a heavier line (2, not the menus' 1.5),
+	   so it carries the same weight as the text. */
+	.weather-glyph :global(svg) { stroke-width: 2; }
 </style>

@@ -131,7 +131,7 @@
 		background: var(--glass-menu-bg);
 		backdrop-filter: var(--glass-blur);
 		border: 1px solid var(--hero-search-border);
-		border-radius: 0.6rem;
+		border-radius: var(--radius-md);
 		box-shadow:
 			0 12px 28px -10px rgba(0, 0, 0, 0.45),
 			0 4px 12px -4px rgba(0, 0, 0, 0.18);
@@ -140,12 +140,12 @@
 	.picker-empty {
 		padding: 0.6rem 0.7rem;
 		text-align: center;
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		color: var(--hero-search-text-dim);
 	}
 	.picker-section-label {
 		padding: 0.4rem 0.5rem 0.2rem;
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		font-weight: 500;
 		color: var(--hero-search-text-dim);
 	}
@@ -160,10 +160,10 @@
 		padding: 0.3rem 0.45rem;
 		background: transparent;
 		border: 1px solid transparent;
-		border-radius: 0.4rem;
+		border-radius: var(--radius-sm);
 		color: var(--hero-search-text);
 		font: inherit;
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		text-align: left;
 		cursor: pointer;
 		transition: background 150ms var(--ease-standard, ease);
@@ -174,7 +174,7 @@
 	.picker-icon {
 		width: 22px;
 		height: 22px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;

@@ -112,10 +112,10 @@
 		align-items: center;
 		gap: 12px;
 		padding: 12px 10px 12px 12px;
-		border-radius: 18px;
+		border-radius: var(--radius-xl);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
-	/* Phones: the account button is in the bottom-right corner, so sit just above it. */
+	/* Phones: clear of the footer's two lines (the wallpaper credit over brand and Edit). */
 	@media (max-width: 767px) {
 		.install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
 	}
@@ -125,10 +125,10 @@
 	@media (max-width: 767px) {
 		:global(body:has(.mini-player)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
 	}
-	.install-prompt-icon { width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0; }
+	.install-prompt-icon { width: 44px; height: 44px; border-radius: var(--radius-md); flex-shrink: 0; }
 	.install-prompt-text { flex: 1; min-width: 0; }
-	.install-prompt-title { font-size: var(--text-body); font-weight: 600; color: var(--color-content); }
-	.install-prompt-sub { font-size: var(--text-caption); line-height: 1.4; color: var(--color-content-dim); margin-top: 2px; }
+	.install-prompt-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); }
+	.install-prompt-sub { font-size: var(--text-xs); line-height: 1.4; color: var(--color-content-dim); margin-top: 2px; }
 	.install-prompt-sub strong { color: var(--color-content-muted); font-weight: 600; }
 	.install-prompt-glyph {
 		display: inline-block; width: 14px; height: 14px; vertical-align: -2px;
@@ -137,12 +137,12 @@
 	.install-prompt-btn {
 		flex-shrink: 0;
 		padding: 7px 14px;
-		border-radius: 10px;
+		border-radius: var(--radius-md);
 		border: none;
 		background: var(--color-content);
 		color: var(--color-surface, #09090b);
 		font: inherit;
-		font-size: var(--text-label);
+		font-size: var(--text-sm);
 		font-weight: 500;
 		cursor: pointer;
 	}
@@ -151,7 +151,7 @@
 		width: 28px; height: 28px;
 		border: none; background: transparent;
 		color: var(--color-content-dim);
-		font-size: var(--text-title); line-height: 1;
+		font-size: var(--text-xl); line-height: 1;
 		cursor: pointer;
 	}
 	.install-prompt-close:hover { color: var(--color-content); }

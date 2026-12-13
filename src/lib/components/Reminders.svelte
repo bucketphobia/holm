@@ -189,14 +189,14 @@
 		display: flex;
 		gap: 12px;
 		padding: 12px;
-		border-radius: 16px;
+		border-radius: var(--radius-lg);
 		box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
 	}
 	.reminder-icon {
 		width: 36px;
 		height: 36px;
 		flex-shrink: 0;
-		border-radius: 10px;
+		border-radius: var(--radius-md);
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--color-content) 8%, transparent);
@@ -208,8 +208,8 @@
 	.reminder-text { flex: 1; min-width: 0; }
 	.reminder-title,
 	.reminder-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.reminder-title { font-size: var(--text-body); font-weight: 600; color: var(--color-content); }
-	.reminder-sub { font-size: var(--text-caption); color: var(--color-content-dim); margin-top: 1px; font-variant-numeric: tabular-nums; }
+	.reminder-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-content); }
+	.reminder-sub { font-size: var(--text-xs); color: var(--color-content-dim); margin-top: 1px; font-variant-numeric: tabular-nums; }
 	.reminder-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 	.reminder-btn {
 		height: 26px;
@@ -217,11 +217,11 @@
 		display: inline-flex;
 		align-items: center;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--color-content) 10%, transparent);
 		color: var(--color-content);
 		font: inherit;
-		font-size: var(--text-label);
+		font-size: var(--text-sm);
 		font-weight: 500;
 		text-decoration: none;
 		cursor: pointer;

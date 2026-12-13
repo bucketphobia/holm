@@ -844,22 +844,10 @@
 	/>
 {/if}
 
-{#if customizationEnabled}
-	{#if editMode}
-		<div class="edit-hint" role="status">
-			Click + to add an app · drag tiles to rearrange
-		</div>
-	{:else}
-		<div class="surface-footer">
-			<button
-				type="button"
-				class="edit-chip"
-				onclick={() => (editMode = true)}
-				aria-label="Edit layout"
-				title="Edit layout"
-			>Edit</button>
-		</div>
-	{/if}
+{#if customizationEnabled && editMode}
+	<div class="edit-hint" role="status">
+		Click + to add an app · drag tiles to rearrange
+	</div>
 {/if}
 
 {#if editMode && pickerOpen}
@@ -882,62 +870,52 @@
 	   grid + Reset/Done row). Mirrors the chip typography (size,
 	   muted tone) so the edit surface reads as one tonal family. */
 	.edit-hint {
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		color: var(--color-content-dim, #a1a1aa);
-		opacity: 0.7;
 		text-align: center;
 		margin-top: 1rem;
 		margin-bottom: 1rem;
 	}
-	/* Reset and Done share the Edit chip shape so the surface controls read
-	   as one family. Done gets a slightly brighter border to mark it as the
-	   primary action without breaking out into a colored CTA. */
+	/* Reset (or Undo) and Done share the Edit chip shape so the surface
+	   controls read as one family. Done is the primary: solid, like the
+	   other primary buttons (.btn-primary); Reset and Undo are ghosts. */
 	.tray-reset,
 	.tray-done {
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		font-weight: 500;
 		padding: 0.2rem 0.6rem;
-		border-radius: 9999px;
+		border-radius: var(--radius-pill);
 		background: transparent;
 		border: 1px solid rgba(255, 255, 255, 0.10);
-		color: var(--color-content-dim, #a1a1aa);
-		opacity: 0.7;
+		color: var(--color-content-muted, #d4d4d8);
 		cursor: pointer;
-		transition: background 180ms var(--ease-standard, ease),
-			border-color 180ms, color 180ms, opacity 180ms;
-	}
-	.tray-undo {
-		color: var(--color-content, #fafafa);
-		opacity: 1;
+		transition: background 200ms var(--ease-standard, ease),
+			border-color 200ms, color 200ms;
 	}
 	.tray-done {
-		border-color: rgba(255, 255, 255, 0.22);
-		color: var(--color-content-muted, #d4d4d8);
-		opacity: 0.9;
+		background: var(--text);
+		border-color: transparent;
+		color: var(--bg);
 	}
-	.tray-reset:hover,
-	.tray-reset:focus-visible,
-	.tray-done:hover,
-	.tray-done:focus-visible {
+	.tray-reset:hover {
 		background: rgba(255, 255, 255, 0.06);
 		border-color: rgba(255, 255, 255, 0.32);
 		color: var(--color-content, #fafafa);
-		opacity: 1;
-		outline: none;
 	}
-	/* The pill borders and hovers above are white-alpha, invisible on the
+	.tray-done:hover {
+		background: var(--text-muted);
+	}
+	.tray-reset:focus-visible,
+	.tray-done:focus-visible {
+		outline: 2px solid var(--text-muted);
+		outline-offset: 2px;
+	}
+	/* The ghost's border and hover above are white-alpha, invisible on the
 	   light theme; mirror them in black-alpha there. */
-	:global(.theme-light) .tray-reset,
-	:global(.theme-light) .tray-done,
-	:global(.theme-light) .edit-chip {
+	:global(.theme-light) .tray-reset {
 		border-color: rgba(0, 0, 0, 0.14);
 	}
-	:global(.theme-light) .tray-reset:hover,
-	:global(.theme-light) .tray-reset:focus-visible,
-	:global(.theme-light) .tray-done:hover,
-	:global(.theme-light) .tray-done:focus-visible,
-	:global(.theme-light) .edit-chip:hover,
-	:global(.theme-light) .edit-chip:focus-visible {
+	:global(.theme-light) .tray-reset:hover {
 		background: rgba(0, 0, 0, 0.05);
 		border-color: rgba(0, 0, 0, 0.3);
 	}
@@ -981,7 +959,7 @@
 		margin-bottom: 0.5rem;
 	}
 	.surface-label {
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		font-weight: 500;
 		color: var(--color-content-dim, #a1a1aa);
 		font-variant-numeric: tabular-nums;
@@ -989,45 +967,6 @@
 	.surface-actions {
 		display: flex;
 		gap: 0.4rem;
-	}
-
-	/* Edit affordance lives in its own row below the grid so it never crowds
-	   the tiles. Chip-shaped: rounded border, transparent fill, quiet at
-	   rest, brightens on hover. Centered so it reads as a deliberate action
-	   rather than a stray control. */
-	.surface-footer {
-		display: flex;
-		justify-content: center;
-		margin-top: 1rem;
-		margin-bottom: 1rem;
-	}
-	.edit-chip {
-		font-size: var(--text-caption);
-		font-weight: 500;
-		padding: 0.2rem 0.6rem;
-		position: relative;
-		border-radius: 9999px;
-		background: transparent;
-		border: 1px solid rgba(255, 255, 255, 0.10);
-		color: var(--color-content-dim, #a1a1aa);
-		opacity: 0.85;
-		cursor: pointer;
-		transition: background 180ms var(--ease-standard, ease),
-			border-color 180ms, color 180ms, opacity 180ms;
-	}
-	/* Pill stays small; the tap area is ~32px tall */
-	.edit-chip::before {
-		content: '';
-		position: absolute;
-		inset: -0.45rem -0.25rem;
-	}
-	.edit-chip:hover,
-	.edit-chip:focus-visible {
-		background: rgba(255, 255, 255, 0.06);
-		border-color: rgba(255, 255, 255, 0.28);
-		color: var(--color-content, #fafafa);
-		opacity: 1;
-		outline: none;
 	}
 
 	.widget-surface {
@@ -1059,7 +998,7 @@
 		height: 100%;
 		padding: 0.4rem 0.25rem;
 		border: 1px solid transparent;
-		border-radius: 0.6rem;
+		border-radius: var(--radius-md);
 		text-decoration: none;
 		color: var(--color-content, #e4e4e7);
 		transition: background 200ms var(--ease-standard, ease), border-color 200ms var(--ease-standard, ease);
@@ -1077,12 +1016,13 @@
 	.app-tile-icon {
 		width: 44px;
 		height: 44px;
-		border-radius: 12px;
+		border-radius: var(--radius-icon);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		overflow: hidden;
 		background: rgba(255, 255, 255, 0.06);
+		box-shadow: var(--shadow-control);
 		flex-shrink: 0;
 	}
 	/* Health: the dot sits outside the icon's clip and outside the fade. */
@@ -1135,7 +1075,7 @@
 	:global(.health-tip-check) {
 		margin-left: auto;
 		padding-left: 16px;
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		text-transform: none;
 		letter-spacing: 0;
 		white-space: nowrap;
@@ -1148,7 +1088,7 @@
 		text-underline-offset: 3px;
 	}
 	.app-tile-name {
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 		font-weight: 500;
 		text-align: center;
 		max-width: 100%;
@@ -1157,16 +1097,21 @@
 		white-space: nowrap;
 		color: var(--color-content-muted, #d4d4d8);
 	}
+	/* Over a photo the names take the top text tier; the page's glow
+	   does the rest. */
+	:global(.wallpaper-active) .app-tile-name {
+		color: var(--color-content);
+	}
 	.app-tile-remove {
 		position: absolute;
 		top: 2px;
 		right: 2px;
 		width: 22px;
 		height: 22px;
-		border-radius: 9999px;
+		border-radius: var(--radius-pill);
 		background: rgba(0, 0, 0, 0.7);
 		color: #fff;
-		font-size: var(--text-reading);
+		font-size: var(--text-base);
 		line-height: 1;
 		border: none;
 		cursor: pointer;

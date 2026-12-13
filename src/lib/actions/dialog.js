@@ -17,7 +17,7 @@
 const holds = new Map();
 
 const FOCUSABLE =
-	'[autofocus], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+	'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function dialog(node, { label, onclose } = {}) {
 	const opener = document.activeElement;
@@ -48,7 +48,8 @@ export function dialog(node, { label, onclose } = {}) {
 			node.dataset.quietFocus = '';
 			node.addEventListener('keydown', wake, { once: true });
 		}
-		const target = node.querySelector(FOCUSABLE);
+		// A control marked autofocus wins over document order.
+		const target = node.querySelector('[autofocus]:not([disabled])') || node.querySelector(FOCUSABLE);
 		if (target) target.focus({ preventScroll: true });
 		else {
 			node.tabIndex = -1;

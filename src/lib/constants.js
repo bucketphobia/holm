@@ -8,6 +8,17 @@ const DRIZZLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const SNOW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="8" y1="20" x2="8.01" y2="20"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="12" y1="22" x2="12.01" y2="22"/><line x1="16" y1="16" x2="16.01" y2="16"/><line x1="16" y1="20" x2="16.01" y2="20"/></svg>';
 const BOLT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>';
 
+// Night versions of the sunny icons: a crescent for the sun.
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+const CLOUD_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6z"/><path d="M10.1 9A6 6 0 0 1 16 4a4.5 4.5 0 0 0 5 6.4 6 6 0 0 1-3.4 4.1"/></svg>';
+const NIGHT = { 0: MOON, 1: CLOUD_MOON, 2: CLOUD_MOON };
+
+// A code's [icon, label], with the moon in place of the sun at night.
+export function weatherInfo(code, isDay = true) {
+	const info = WEATHER_MAP[code] || [null, 'Unknown'];
+	return !isDay && NIGHT[code] ? [NIGHT[code], info[1]] : info;
+}
+
 export const WEATHER_MAP = {
 	0: [SUN, 'Clear sky'],
 	1: [CLOUD_SUN, 'Mostly clear'],

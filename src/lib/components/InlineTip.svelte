@@ -87,22 +87,22 @@
 
 {#if currentTip}
 	<div class="flex items-center justify-center py-4 transition-opacity duration-200 {dismissing ? 'opacity-0' : 'opacity-100'}">
-		<div class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-card/50 bg-surface-card/30 backdrop-blur-sm max-md:mx-4 max-md:rounded-xl max-md:px-3.5 max-md:py-2">
+		<div class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-card [background:var(--glass-menu-bg)] backdrop-blur-sm max-md:mx-4 max-md:rounded-xl max-md:px-3.5 max-md:py-2">
 		{#if currentTip.icon}
 			<AppIcon icon={currentTip.icon} name={currentTip.app?.name || ''} size="w-3.5 h-3.5" wrapSize="w-5 h-5" iconStyle="white" wrap className="opacity-50" />
 		{/if}
-		<span class="text-caption text-content-muted/80 min-w-0">{currentTip.text}</span>
+		<span class="text-xs text-content-muted min-w-0">{currentTip.text}</span>
 
 		{#if currentTip.app}
 			<button
 				onclick={handleSetup}
-				class="text-caption font-medium font-mono text-content-muted hover:text-content bg-transparent border-none cursor-pointer transition-colors underline decoration-content-dim/40 underline-offset-2 shrink-0 whitespace-nowrap"
+				class="text-xs font-medium font-mono text-content-muted hover:text-content bg-transparent border-none cursor-pointer transition-colors underline decoration-content-dim/40 underline-offset-2 shrink-0 whitespace-nowrap"
 			>Set up</button>
 		{/if}
 
 		<button
 			onclick={dismiss}
-			class="text-content-dim/40 hover:text-content-muted bg-transparent border-none cursor-pointer transition-colors text-sm leading-none shrink-0"
+			class="text-content-dim hover:text-content-muted bg-transparent border-none cursor-pointer transition-colors text-sm leading-none shrink-0"
 			aria-label="Dismiss tip"
 		>&times;</button>
 		</div>

@@ -2,16 +2,16 @@
 	import { onMount } from 'svelte';
 	import { browser } from '$app/environment';
 	import Weather from './Weather.svelte';
-	import Upcoming from './Upcoming.svelte';
 	import { DAYS, MONTHS } from '$lib/constants.js';
 	import { fetchWeather, reverseGeocode } from '$lib/weather.js';
 	import { prefs } from '$lib/stores/prefs.js';
 	import { clockParts, TIME_FORMATS, DEFAULT_TIME_FORMAT } from '$lib/units.js';
 	import UnitPicker from './UnitPicker.svelte';
+	import { getGreeting } from '$lib/greetings.js';
 	// lat/lon are the user's chosen location (device or a searched place);
 	// without one, the weather pill offers to set it. placeName is set for a
 	// searched place, which needs no reverse lookup.
-	let { lat, lon, placeName = '', locationSource = null, showWeather = true } = $props();
+	let { lat, lon, placeName = '', locationSource = null, showWeather = true, actions = null } = $props();
 
 	let weatherData = $state(null);
 	let weatherLoaded = $state(false);
@@ -39,12 +39,14 @@
 		};
 	});
 
+	// The clock menu's info row: the zone's name, and its offset under it.
+	const zonePart = (style) => browser ? new Intl.DateTimeFormat(undefined, { timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || '' : '';
+	const zoneName = zonePart('long');
+	const zoneOffset = zonePart('longOffset');
+
 	function formatDate() {
 		const d = now;
-		const day = DAYS[d.getDay()].slice(0, 3);
-		const month = MONTHS[d.getMonth()].slice(0, 3);
-		const date = d.getDate();
-		return `${day} · ${month} ${date}`;
+		return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 	}
 
 	$effect(() => {
@@ -65,46 +67,70 @@
 	});
 </script>
 
-<!-- Compact status-bar header: a single mono row with time · date on the
-     left and weather/location on the right. Clock is the anchor but no
-     longer the visual hero — the search palette below is. -->
-<div class="dashboard-header mb-8 max-md:mb-6 flex justify-between items-center max-md:items-start gap-3 text-body max-md:text-caption font-medium font-mono">
-	<div class="flex flex-col gap-1 min-w-0">
-		<div class="relative self-start" bind:this={clockEl}>
-			<button
-				type="button"
-				class="header-trigger items-baseline gap-3 min-w-0 max-md:h-7 max-md:leading-7 bg-transparent cursor-pointer font-mono text-left"
-				aria-haspopup="dialog"
-				aria-expanded={clockOpen}
-				title="Time format"
-				onclick={() => (clockOpen = !clockOpen)}
+<!-- Two parts in the page's column: a corner row on the page's inset
+     (the page's actions, Settings, on the right), and the hero below it:
+     the weather and the date, the clock and a greeting, centred. Both sit above the search bar (z-30), so their menus drop
+     down over it; fill mode backwards, not both, or the held fade keeps
+     them backdrop roots and the weather menu's glass stops blurring the
+     bar. -->
+<div class="dashboard-header corner-row relative z-30 animate-fade-in [animation-fill-mode:backwards] flex items-center gap-3 text-sm max-md:text-xs font-medium font-mono">
+	<div class="flex items-center gap-4 shrink-0 ml-auto">
+		{#if actions}{@render actions()}{/if}
+	</div>
+</div>
+<div class="hero-top-space shrink-0 h-4 md:h-8 lg:h-10" aria-hidden="true"></div>
+<!-- On Tailwind's type and spacing scales: the date, then
+     the clock large and semibold under it. -->
+<div class="dashboard-header hero-clock relative z-30 animate-fade-in [animation-fill-mode:backwards] flex flex-col items-center text-center font-mono">
+	<!-- The weather leads the date, in its size: one line above the clock. -->
+	<div class="mb-2 flex items-center justify-center gap-3 text-base md:text-lg font-medium text-content">
+		{#if showWeather}<Weather {weatherData} {weatherLoaded} {locationName} hasLocation={!!(lat && lon)} source={locationSource === 'manual' ? 'manual' : 'device'} /><span class="text-content-muted" aria-hidden="true">&middot;</span>{/if}
+		<p class="m-0 tabular-nums">{formatDate()}</p>
+	</div>
+	<div class="relative" bind:this={clockEl}>
+		<button
+			type="button"
+			class="group header-trigger hero-clock-trigger items-baseline {clock.dayPeriod ? 'has-period' : ''} bg-transparent cursor-pointer font-mono"
+			aria-haspopup="dialog"
+			aria-expanded={clockOpen}
+			onclick={() => (clockOpen = !clockOpen)}
+		>
+			<!-- A text colon sits at x-height, low against the digits; raised
+			     0.1em it centres on the cap height in common sans fonts. AM/PM
+			     hangs off the digits' right edge from a zero-width box, so the
+			     digits alone are centred and AM/PM shares their baseline. -->
+			<span class="text-8xl md:text-9xl font-semibold leading-none tracking-tight tabular-nums text-content">{clock.time.split(':')[0]}<span class="relative -top-[0.1em]">:</span>{clock.time.split(':')[1]}{#if clock.dayPeriod}<span class="inline-block w-0 whitespace-nowrap"><span class="ml-2 text-lg md:text-xl font-medium tracking-normal text-content-muted">{clock.dayPeriod}</span></span>{/if}</span>
+		</button>
+		{#if clockOpen}
+			<div
+				class="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-[70] w-[18rem] max-w-[calc(100vw-2rem)] glass-card menu-surface rounded-xl shadow-lift animate-menu-up text-sm font-mono text-content text-left overflow-hidden"
+				role="dialog"
+				aria-label="Date and time"
 			>
-				<span class="text-[1.375rem] max-md:text-title font-medium text-content tabular-nums tracking-[-0.02em]">{clock.time}{#if clock.dayPeriod}<span class="clock-period">{clock.dayPeriod}</span>{/if}</span>
-				<span class="text-content-muted whitespace-nowrap">{formatDate()}</span>
-			</button>
-			{#if clockOpen}
-				<div
-					class="absolute left-0 top-full mt-2 z-[70] w-[17rem] glass-card menu-surface rounded-xl shadow-theme animate-menu-up font-normal font-mono text-content px-4 pt-2.5 pb-3"
-					role="dialog"
-					aria-label="Time format"
-				>
+				<!-- Laid out like the weather menu: an info row, then the setting. -->
+				<div class="flex items-start gap-2.5 px-4 py-3">
+					<svg class="w-4 h-4 shrink-0 mt-0.5 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+					<div class="min-w-0">
+						<div class="truncate">{zoneName}</div>
+						<div class="text-xs text-content-dim truncate tabular-nums">{zoneOffset}</div>
+					</div>
+				</div>
+				<div class="px-4 pt-2.5 pb-3 border-t border-border-card">
 					<UnitPicker key="timeFormat" label="Time format" options={TIME_FORMATS} fallback={DEFAULT_TIME_FORMAT} compact />
 				</div>
-			{/if}
-		</div>
-		<Upcoming />
+			</div>
+		{/if}
 	</div>
-	<div class="flex items-center gap-3 shrink-0">
-		{#if showWeather}<Weather {weatherData} {weatherLoaded} {locationName} hasLocation={!!(lat && lon)} source={locationSource === 'manual' ? 'manual' : 'device'} />{/if}
-	</div>
+	{#if $prefs.greeting !== false}
+		<p class="mt-4 text-sm md:text-base font-medium text-content">{getGreeting($prefs.name, weatherData?.code, weatherData?.temp)}</p>
+	{/if}
 </div>
 
 <style>
-	/* AM/PM rides beside the digits, small, so the time still leads. */
-	.clock-period {
-		margin-left: 0.3em;
-		font-size: var(--text-caption);
-		font-weight: 500;
-		color: var(--color-content-muted);
-	}
+	/* The clock takes the header's hover box (see .header-trigger), reaching
+	   past the digits by its padding. With AM/PM the padding grows on both
+	   sides, so the box covers it and the digits stay centred. */
+	.hero-clock-trigger { padding: 0.25rem 1rem; margin: -0.25rem -1rem; border-radius: var(--radius-xl); }
+	.hero-clock-trigger.has-period { padding-inline: 3.5rem; margin-inline: -3.5rem; }
+	@media (max-width: 767px) { .hero-clock-trigger.has-period { padding-inline: 3rem; margin-inline: -3rem; } }
 </style>

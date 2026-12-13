@@ -188,11 +188,11 @@ Each person can turn the dots off in Configure → Widgets → **App status**; t
 
 ## Icons
 
-Holm fetches `di:` / `si:` icons from their CDNs and serves them itself, so visitors' browsers never reach the CDNs; a full URL loads from wherever it points. Users choose Colored, White, or Grayed in the Configure panel.
+Holm fetches `di:` / `si:` icons from their CDNs and serves them itself, so visitors' browsers never reach the CDNs; a full URL loads from wherever it points. Users choose Colored, Monochrome (one colour against the theme) or Muted (monochrome, dimmed) in the Configure panel.
 
 **Colored mode** displays full-color dashboard icons by default. Apps with an explicit `tile_color` field get iOS-style brand tiles (mono glyph on colored background).
 
-**White/Grayed modes** use the mono icon source with CSS filters. Without `icon_mono`, Holm tries the Simple Icons icon of the same name, and grayscales the colored icon only if there is none.
+**Monochrome and Muted** use the mono icon source with CSS filters. Without `icon_mono`, Holm tries the Simple Icons icon of the same name, and grayscales the colored icon only if there is none.
 
 | Field | Purpose | Example |
 |-------|---------|---------|
@@ -295,7 +295,7 @@ Set `default_url` for every integration you enable: it pins the server URL for e
 
 After an update, each user gets a **What's new in vX.Y.Z** dialog the first time they open Holm, with that release's notes from `CHANGELOG.md` (bundled at build time; Holm never asks GitHub). Once closed, it stays closed until the next version. Someone who skipped versions sees every release since the one they last closed it on, and someone signed in who used Holm before 0.6.0 (which added the dialog) sees every release since 0.5.0; a brand-new user doesn't get it at all. Signed-in users' last version is kept on the server, so it follows them across devices. With auth off, everyone is the shared guest, so each browser keeps its own in `localStorage` instead (and so does every user when the database is off).
 
-`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows at the bottom of Configure as "Holm vX.Y.Z", whatever `branding.name` is, and links to Holm on GitHub. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
+`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows in Configure's About tab under the name Holm, whatever `branding.name` is, with links to the changelog and to Holm on GitHub. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
 
 ### Groups for onboarding, privacy and What's new
 
@@ -331,7 +331,7 @@ update_check:
 
 ### Wallpapers
 
-`wallpapers: { enabled: true }` alone shows DistroTube's set of 326 wallpapers from GitLab, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
+`wallpapers: { enabled: true }` alone shows a built-in set of 375 Unsplash photos, one a day, with the photographer credited at the page's foot, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
 
 ```yaml
 wallpapers:

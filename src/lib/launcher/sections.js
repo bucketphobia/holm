@@ -210,7 +210,9 @@ export function arrangePlainSearch(query, sections, shown = new Set()) {
 		const plain = shown.has(s.id) ? null : resultType(s.kind).plain;
 		const line = (count, reason, from = s) => lines.push({ section: s, kind: s.kind, count, reason, integrationId: from.integrationId });
 		if (plain === 'line') {
-			line(items.length, 'show');
+			// Offered only once the app has answered with some: no line for
+			// none, nor for a count that isn't known yet.
+			if (items.length && !s.loading) line(items.length, 'show');
 		} else if (plain === 'row') {
 			if (!items.length || items.some((i) => holdsSome(query, i.title))) kept.push(s);
 			else line(items.length, 'none');

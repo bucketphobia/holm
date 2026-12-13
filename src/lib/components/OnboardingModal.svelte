@@ -12,6 +12,8 @@
 	const siteConfig = getContext('config');
 	const brandName = siteConfig?.branding?.name || 'Holm';
 	const brandLogo = siteConfig?.branding?.logo;
+	// A logo that fails to load gives way to Holm's own mark.
+	let logoBroken = $state(false);
 
 	const iconStyle = $derived($prefs.iconStyle || 'colored');
 	const onboardingConfig = siteConfig?.onboarding || {};
@@ -196,6 +198,8 @@
 	function currentSlideType() {
 		return slides[slide]?.type;
 	}
+	const navType = $derived(currentSlideType());
+	const lastSlide = $derived(slide === totalSlides - 1);
 
 	// The services list keeps every blurb whole and scrolls inside the slide;
 	// a fade on the bottom edge says there is more until the end is reached.
@@ -222,52 +226,54 @@
 			{/if}
 		</div>
 		<div class="fixed inset-0 -z-10 pointer-events-none backdrop-blur-[6px] login-overlay"></div>
-		<div class="glass-card menu-surface rounded-2xl p-8 w-full max-w-[360px] text-center shadow-theme animate-modal-enter">
-			{#if brandLogo}
-				<img src={brandLogo} alt="" class="w-12 h-12 mx-auto mb-4" />
+		<div class="glass-card menu-surface rounded-xl p-8 w-full max-w-[360px] text-center shadow-theme animate-modal-enter">
+			{#if brandLogo && !logoBroken}
+				<img src={brandLogo} alt="" class="w-12 h-12 mx-auto mb-4" onerror={() => (logoBroken = true)} />
 			{:else}
 				<svg viewBox="4 4 24 24" class="w-12 h-12 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg">
 					<circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
 					<circle cx="16" cy="16" r="3" fill="currentColor"/>
 				</svg>
 			{/if}
-			<span class="text-label font-medium text-content-muted mb-3 block">{brandName}</span>
-			<h2 class="text-display font-semibold mb-2">Welcome</h2>
-			<p class="text-content-muted text-body mb-6">Sign in to continue.</p>
+			<span class="text-sm font-medium text-content-muted mb-3 block">{brandName}</span>
+			<h2 class="text-2xl font-semibold mb-2">Welcome</h2>
+			<p class="text-content-muted text-sm mb-6">Sign in to continue.</p>
 			{#if termsGate}
 				<label class="inline-flex items-center gap-2.5 text-xs text-content-muted mb-5 cursor-pointer">
 					<input type="checkbox" bind:checked={acceptedTerms} class="glass-check shrink-0 cursor-pointer">
 					<span>I agree to the <button type="button" class="bg-transparent border-none text-content font-mono text-xs cursor-pointer underline underline-offset-2 p-0 hover:text-content-dim" onclick={() => showTerms = !showTerms}>Privacy & Terms</button></span>
 				</label>
+				<!-- Why Sign in waits, on screen: a phone shows no tooltip. -->
+				{#if !acceptedTerms}<p class="-mt-3 mb-5 text-xs text-content-dim">Tick the box to sign in.</p>{/if}
 				{#if showTerms}
-					<div class="bg-surface-input border border-border-card rounded-[10px] p-4 mb-5 text-left max-h-[200px] overflow-y-auto">
+					<div class="bg-surface-input border border-border-card rounded-md p-4 mb-5 text-left max-h-[200px] overflow-y-auto">
 						{#if privacyHtml}
-							<div class="onboarding-privacy-md text-caption text-content-muted leading-relaxed">{@html privacyHtml}</div>
+							<div class="onboarding-privacy-md text-xs text-content-muted leading-relaxed">{@html privacyHtml}</div>
 						{:else if privacyConfig.sections?.length}
 							{#each privacyConfig.sections as section, i}
-								<p class="text-caption text-content-muted leading-relaxed {i < privacyConfig.sections.length - 1 ? 'mb-2' : 'mb-0'}"><strong class="text-content">{section.title}:</strong> {section.items.join('. ')}.</p>
+								<p class="text-xs text-content-muted leading-relaxed {i < privacyConfig.sections.length - 1 ? 'mb-2' : 'mb-0'}"><strong class="text-content">{section.title}:</strong> {section.items.join('. ')}.</p>
 							{/each}
 						{:else}
-							<p class="text-caption text-content-muted mb-0 leading-relaxed">Your data stays on our hardware. No tracking, no ads, no data selling.</p>
+							<p class="text-xs text-content-muted mb-0 leading-relaxed">Your data stays on our hardware. No tracking, no ads, no data selling.</p>
 						{/if}
 					</div>
 				{/if}
 			{/if}
 			<button
-				class="w-full py-3 px-4 border-none rounded-[10px] text-body font-medium font-mono cursor-pointer transition-[opacity,background] duration-200 login-btn mb-2 disabled:opacity-30 disabled:cursor-not-allowed"
+				class="w-full py-3 px-4 border-none rounded-md text-sm font-medium font-mono cursor-pointer transition-[opacity,background] duration-200 login-btn mb-2 disabled:opacity-30 disabled:cursor-not-allowed"
 				disabled={!acceptedTerms}
 				title={acceptedTerms ? undefined : 'Agree to the Privacy & Terms first'}
 				onclick={() => window.location.href = devMode ? '/?user=demo' : '/auth/login'}
 			>Sign in</button>
 			{#if registrationConfig?.enabled && registrationConfig?.url}
-				<p class="text-caption text-content-dim mt-4 mb-0">Don't have an account? <a href={registrationConfig.url} class="text-content hover:text-content-muted underline underline-offset-2 font-mono text-caption">Register</a></p>
+				<p class="text-xs text-content-dim mt-4 mb-0">Don't have an account? <a href={registrationConfig.url} class="text-content hover:text-content-muted underline underline-offset-2 font-mono text-xs">Register</a></p>
 			{/if}
 			{#if isMobile && !isStandalone}
 				{#if isIOS}
-					<p class="text-caption text-content-dim mt-4">Tap <strong class="text-content-dim">Share</strong> then <strong class="text-content-dim">Add to Home Screen</strong> to install as an app</p>
+					<p class="text-xs text-content-dim mt-4">Tap <strong class="text-content-dim">Share</strong> then <strong class="text-content-dim">Add to Home Screen</strong> to install as an app</p>
 				{:else if deferredPrompt}
 					<button
-						class="w-full py-3 px-4 rounded-[10px] text-body font-medium font-mono cursor-pointer transition-[opacity,background] duration-200 bg-transparent text-content-dim border border-border-card mt-3 hover:text-content"
+						class="w-full py-3 px-4 rounded-md text-sm font-medium font-mono cursor-pointer transition-[opacity,background] duration-200 bg-transparent text-content-dim border border-border-card mt-3 hover:text-content"
 						onclick={installApp}
 					>Add to Home Screen</button>
 				{/if}
@@ -277,19 +283,19 @@
 
 {:else if step === 'onboarding'}
 	<div use:dialog={{ label: 'Welcome' }} class="fixed inset-0 modal-veil flex items-center justify-center z-[100] p-4">
-		<div class="glass-card menu-surface rounded-2xl w-full max-w-[480px] max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden animate-modal-enter shadow-theme">
+		<div class="glass-card menu-surface rounded-xl w-full max-w-[480px] max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden animate-modal-enter shadow-theme">
 
 			<!-- Slide content: one fixed height for every slide so the card doesn't
 			     jump; on short screens it shrinks and scrolls, keeping the nav bar
 			     on-screen. -->
 			<div class="p-8 pb-0 flex flex-col overflow-x-hidden min-h-0 {slideHeight ? '' : 'h-[27rem] max-md:h-[33.5rem]'}" style={slideHeight ? `height: ${slideHeight}px` : ''}>
 				{#key slide}
-				<div class="flex-1 flex flex-col items-center justify-center animate-slide-in overflow-y-auto min-h-0">
+				<div class="flex-1 flex flex-col items-center justify-center-safe animate-slide-in overflow-y-auto min-h-0">
 				{#if currentSlideType() === 'welcome'}
 					<div class="flex flex-col w-full">
 						<div class="flex items-center justify-center mb-4">
-						{#if brandLogo}
-							<img src={brandLogo} alt="" class="w-9 h-9" />
+						{#if brandLogo && !logoBroken}
+							<img src={brandLogo} alt="" class="w-9 h-9" onerror={() => (logoBroken = true)} />
 						{:else}
 							<svg viewBox="4 4 24 24" class="w-9 h-9 text-content" xmlns="http://www.w3.org/2000/svg">
 								<circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -297,29 +303,29 @@
 							</svg>
 						{/if}
 						</div>
-						<h2 class="text-display font-semibold mb-1 text-center">Welcome, {authName}</h2>
-						<p class="text-content-dim text-caption mb-5 text-center">{brandName}</p>
-						<p class="text-content-muted text-body leading-relaxed text-center px-4">
+						<h2 class="text-2xl font-semibold mb-1 text-center">Welcome, {authName}</h2>
+						<p class="text-content-dim text-xs mb-5 text-center">{brandName}</p>
+						<p class="text-content-muted text-sm leading-relaxed text-center px-4">
 							{welcomeText}
 						</p>
 					</div>
 
 				{:else if currentSlideType() === 'services'}
 					<div class="flex flex-col w-full h-full min-h-0">
-						<h2 class="text-display font-semibold mb-1 text-center">What you get</h2>
-						<p class="text-content-dim text-caption mb-5 text-center">Included with your account — no extra cost</p>
+						<h2 class="text-2xl font-semibold mb-1 text-center">What you get</h2>
+						<p class="text-content-dim text-xs mb-5 text-center">Included with your account — no extra cost</p>
 						<div class="services-list min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-1" class:more={servicesMore} bind:this={servicesEl} onscroll={checkServices}>
 							{#each services as svc, i}
 								<div class="flex items-center gap-3 px-2 py-2.5 min-w-0">
 									<AppIcon icon={svc.icon} name={svc.name} size="w-4 h-4" wrapSize="w-6 h-6" wrap />
 									<div class="flex flex-col min-w-0">
-										<span class="text-label text-content font-medium">{svc.name}</span>
-										{#if svc.desc}<span class="text-caption text-content-dim leading-snug">{svc.desc}</span>{/if}
+										<span class="text-sm text-content font-medium">{svc.name}</span>
+										{#if svc.desc}<span class="text-xs text-content-dim leading-snug">{svc.desc}</span>{/if}
 									</div>
 								</div>
 							{/each}
 						</div>
-						<p class="text-content-dim text-caption mt-auto pt-4 text-center">All self-hosted on our hardware. Your data never leaves.</p>
+						<p class="text-content-dim text-xs mt-auto pt-4 text-center">All self-hosted on our hardware. Your data never leaves.</p>
 					</div>
 
 				{:else if listTypes.has(currentSlideType())}
@@ -331,18 +337,18 @@
 								<img src={resolveSlideIcon(s.icon)} alt="" class="w-9 h-9 slide-icon" onerror={(e) => e.target.style.display = 'none'} />
 							</div>
 						{/if}
-						{#if s.title}<h2 class="text-display font-semibold mb-1 text-center">{s.title}</h2>{/if}
+						{#if s.title}<h2 class="text-2xl font-semibold mb-1 text-center">{s.title}</h2>{/if}
 						{#if s.subtitle}
-							<p class="text-content-dim text-caption mb-5 text-center">{s.subtitle}</p>
+							<p class="text-content-dim text-xs mb-5 text-center">{s.subtitle}</p>
 						{/if}
 						<div class="space-y-1">
 							{#each s.items || [] as item}
 								<div class="flex gap-3 items-start px-2 py-2.5">
 									<img src={item.icon ? resolveSlideIcon(item.icon) : defaultListIcon} alt="" class="w-3.5 h-3.5 mt-0.5 shrink-0 list-icon" onerror={(e) => e.target.style.display = 'none'} />
 									{#if item.title}
-										<p class="text-content-muted text-label leading-relaxed m-0"><strong class="text-content">{item.title}</strong> — {item.desc}</p>
+										<p class="text-content-muted text-sm leading-relaxed m-0"><strong class="text-content">{item.title}</strong> — {item.desc}</p>
 									{:else}
-										<p class="text-content-muted text-label leading-relaxed m-0">{@html renderBold(item.text)}</p>
+										<p class="text-content-muted text-sm leading-relaxed m-0">{@html renderBold(item.text)}</p>
 									{/if}
 								</div>
 							{/each}
@@ -353,11 +359,11 @@
 								target="_blank"
 								rel="noopener noreferrer"
 								onclick={() => passwordOpened = true}
-								class="self-center mt-5 py-2.5 px-6 rounded-[10px] text-body font-medium font-mono no-underline cursor-pointer login-btn"
+								class="self-center mt-5 py-2 px-5 rounded-lg text-sm font-medium font-mono no-underline cursor-pointer border transition-colors duration-150 {passwordOpened ? 'bg-transparent text-content-muted border-border-card hover:text-content' : 'login-btn'}"
 							>Change password</a>
 						{/if}
 						{#if s.footer}
-							<p class="text-content-dim/50 text-caption mt-auto pt-4 text-center">{s.footer}</p>
+							<p class="text-content-dim text-xs mt-auto pt-4 text-center">{s.footer}</p>
 						{/if}
 					</div>
 
@@ -367,45 +373,37 @@
 			</div>
 
 			<!-- Bottom bar: dots + navigation -->
-			<div class="p-6 pt-4 flex items-center justify-between shrink-0">
-				<!-- Dot indicators -->
-				<div class="flex gap-3">
+			<!-- On a phone the dots sit above the buttons, which share the width. -->
+			<div class="p-6 pt-4 flex items-center justify-between shrink-0 max-md:flex-col max-md:items-stretch max-md:gap-4">
+				<!-- Dot indicators: a pointer shortcut; Tab goes to the buttons. -->
+				<div class="flex gap-3 max-md:justify-center">
 					{#each Array(totalSlides) as _, i}
 						<!-- 8px dot, ~20x32px tap area via ::before -->
 						<button
 							class="relative w-2 h-2 rounded-full border-none cursor-pointer transition-all duration-200 p-0 before:absolute before:content-[''] before:-inset-x-1.5 before:-inset-y-3 {i === slide ? 'dot-active w-5' : 'dot-inactive'}"
 							aria-label="Slide {i + 1} of {totalSlides}"
 							aria-current={i === slide ? 'step' : undefined}
+							tabindex="-1"
 							onclick={() => slide = i}
 						></button>
 					{/each}
 				</div>
 
-				<!-- Navigation buttons -->
-				<div class="flex gap-2">
+				<!-- Navigation buttons. Next is one button whose label and action
+				     change, so focus stays on it from slide to slide. -->
+				<div class="flex gap-2 max-md:*:flex-1">
 					<button
-						class="py-2 px-5 rounded-lg text-label font-medium font-mono cursor-pointer transition-colors duration-150 bg-transparent text-content-dim border border-border-pill hover:text-content disabled:opacity-0 disabled:cursor-default"
+						class="py-2 px-5 rounded-lg text-sm font-medium font-mono whitespace-nowrap cursor-pointer transition-colors duration-150 bg-transparent text-content-dim border border-border-pill hover:text-content disabled:opacity-0 disabled:cursor-default"
 						disabled={slide === 0}
 						onclick={back}
 					>Back</button>
-					{#if currentSlideType() === 'password'}
+					<!-- svelte-ignore a11y_autofocus -->
 					<button
-						class="py-2 px-5 rounded-lg text-label font-medium font-mono cursor-pointer transition-colors duration-150 login-btn disabled:opacity-40 disabled:cursor-default"
-						disabled={!passwordOpened}
-						onclick={passwordDone}
-					>Done, continue</button>
-					{:else if slide === totalSlides - 1}
-					<button
-						class="py-2 px-5 rounded-lg text-label font-medium font-mono cursor-pointer transition-colors duration-150 login-btn"
-						onclick={finish}
-					>Get started</button>
-					{:else}
-					<button
-						class="py-2 px-5 rounded-lg text-label font-medium font-mono cursor-pointer transition-colors duration-150 bg-surface-card-strong text-content border border-border-card hover:bg-surface-card-strong disabled:opacity-0 disabled:cursor-default"
-						disabled={slide === totalSlides - 1}
-						onclick={next}
-					>Next</button>
-					{/if}
+						autofocus
+						class="py-2 px-5 rounded-lg text-sm font-medium font-mono whitespace-nowrap cursor-pointer transition-colors duration-150 border disabled:cursor-default {navType === 'password' ? (passwordOpened ? 'login-btn' : 'bg-transparent text-content-dim border-border-card') : lastSlide ? 'login-btn' : 'btn-primary'}"
+						disabled={navType === 'password' && !passwordOpened}
+						onclick={navType === 'password' ? passwordDone : lastSlide ? finish : next}
+					>{navType === 'password' ? 'Done, continue' : lastSlide ? 'Get started' : 'Next'}</button>
 				</div>
 			</div>
 		</div>
@@ -424,7 +422,7 @@
 		font-weight: 600;
 		margin-top: 0.5rem;
 		margin-bottom: 0.125rem;
-		font-size: var(--text-caption);
+		font-size: var(--text-xs);
 	}
 	.onboarding-privacy-md :global(p) { margin: 0.25rem 0; }
 	.onboarding-privacy-md :global(ul) { padding-left: 1rem; margin: 0.125rem 0; }

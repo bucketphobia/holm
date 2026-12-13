@@ -53,14 +53,14 @@ const image = (type = 'image/jpeg', body = JPEG, headers = {}) => () =>
 
 test('with no path, url or resize, the source is the built-in set through wsrv.nl, as before', () => {
 	for (const w of [undefined, {}, { enabled: true }]) assert.equal(wallpapersError(w), null);
-	assert.equal(wallpaperCount({ enabled: true }), 326);
+	assert.equal(wallpaperCount({ enabled: true }), 375);
 	// The shape older configs and config.demo.yml carry: still the built-in set.
 	const legacy = { enabled: true, source: 'gitlab', count: 326 };
 	assert.equal(wallpapersError(legacy), null);
-	assert.equal(wallpaperCount(legacy), 326);
+	assert.equal(wallpaperCount(legacy), 375);
 	assert.equal(resizedUrl(legacy, originalFor(legacy, 1), FULL_WIDTH).startsWith('https://wsrv.nl/'), true);
 	const original = originalFor({}, 7);
-	assert.deepEqual(original, { url: 'https://gitlab.com/dwt1/wallpapers/-/raw/master/0007.jpg' });
+	assert.deepEqual(original, { url: 'https://images.unsplash.com/photo-1663572354532-db7fbde50cd0?w=3840&fit=max&q=85' });
 	const src = encodeURIComponent(original.url);
 	assert.equal(resizedUrl({}, original, FULL_WIDTH), `https://wsrv.nl/?url=${src}&w=1920&we&output=webp&q=80`);
 	assert.equal(resizedUrl({}, original, THUMB_WIDTH), `https://wsrv.nl/?url=${src}&w=200&q=75`);

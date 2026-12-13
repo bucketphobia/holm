@@ -1,7 +1,7 @@
 // Where wallpapers come from, set by config.yml's wallpapers: block.
 //
-// - Neither path nor url: DistroTube's set on GitLab, resized through
-//   wsrv.nl, as Holm has always done.
+// - Neither path nor url: the built-in set of Unsplash photos in
+//   $lib/wallpaperSet.js, resized through wsrv.nl.
 // - path: a mounted folder. Every jpg/png/webp/avif in it, sorted by name.
 // - url: a pattern with {id}, numbered from start for count images, {id}
 //   zero-padded to pad digits.
@@ -19,9 +19,15 @@ import { isAbsolute, join, extname } from 'node:path';
 import { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { fetchHeadersWithin } from './fetchHeaders.js';
+import { WALLPAPERS } from '../wallpaperSet.js';
 
-export const BUILTIN_COUNT = 326;
-const BUILTIN_URL = 'https://gitlab.com/dwt1/wallpapers/-/raw/master/{id}.jpg';
+export const BUILTIN_COUNT = WALLPAPERS.length;
+// Unsplash's originals run to tens of megabytes, so the original is asked
+// for at 4K, which is still wider than the 1920px full image.
+const BUILTIN_URL = 'https://images.unsplash.com/{id}?w=3840&fit=max&q=85';
+// Changes when the built-in set does, so browsers drop images cached under
+// the old set's numbers.
+const BUILTIN_SET = 'unsplash-1';
 // The built-in set's resizing, unchanged: WebP for the full image, never
 // enlarged; the picker thumbnail as wsrv's default.
 const WSRV = 'https://wsrv.nl/?url={url}&w={width}&we&output=webp&q=80';
@@ -130,7 +136,8 @@ export function wallpaperCount(w = {}) {
 export function wallpaperVersion(w = {}) {
 	const { path, url, count, pad, start, resize } = w;
 	const files = path ? folderImages(path) : [];
-	return createHash('sha256').update(JSON.stringify({ path, url, count, pad, start, resize, files })).digest('base64url').slice(0, 10);
+	const set = path || url ? undefined : BUILTIN_SET;
+	return createHash('sha256').update(JSON.stringify({ path, url, count, pad, start, resize, files, set })).digest('base64url').slice(0, 10);
 }
 
 // The wallpaper of the day, 1 to the count, picked in the server's time zone.
@@ -175,7 +182,7 @@ export function originalFor(w = {}, n) {
 		const id = String((w.start ?? 1) + n - 1).padStart(w.pad ?? 0, '0');
 		return { url: w.url.replaceAll('{id}', id) };
 	}
-	return { url: BUILTIN_URL.replace('{id}', String(n).padStart(4, '0')) };
+	return { url: BUILTIN_URL.replace('{id}', WALLPAPERS[n - 1][0]) };
 }
 
 const resizeOf = (w) => w.resize ?? (w.path || w.url ? 'none' : 'wsrv');

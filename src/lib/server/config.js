@@ -11,7 +11,7 @@ import { substituteEnvVars } from './envVars.js';
 import { searchOnFocusError } from '../searchOnFocus.js';
 import { searchLookError } from '../searchLook.js';
 import { themeBackgroundError } from '../themeBackground.js';
-import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, msToNextDay } from './wallpapers.js';
+import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, msToNextDay, todayIndex } from './wallpapers.js';
 import { healthError, healthSource, appHealth } from './health/config.js';
 
 let _config = null;
@@ -133,6 +133,11 @@ export function getChangelogConfig(user) {
 	return sectionsFor(getConfig(), user).changelog;
 }
 
+/** Whether this user sees the update notice (update_check). */
+export function canSeeUpdate(user) {
+	return canSeeSection(getConfig().update_check, user, true);
+}
+
 export function getTipsConfig() {
 	return getConfig().tips || { enabled: false };
 }
@@ -190,7 +195,11 @@ function clientWallpapers(config) {
 	const enabled = config.wallpapers?.enabled ?? false;
 	const w = config.wallpapers || {};
 	if (!enabled) return { enabled, count: 0, resized: false };
-	return { enabled, count: wallpaperCount(w), v: wallpaperVersion(w), resized: hasResizer(w), day: serverDay(), nextDayIn: msToNextDay() };
+	// builtin: the Unsplash set, whose photographer the page credits at its
+	// foot; today is the day's pick, so the page knows whose photo it shows.
+	const builtin = !w.path && !w.url;
+	const count = wallpaperCount(w);
+	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, today: builtin ? todayIndex(count) : undefined, day: serverDay(), nextDayIn: msToNextDay() };
 }
 
 // Returns a client-safe subset (no secrets).
@@ -233,6 +242,6 @@ export async function getClientConfig({ authenticated = true, user = null } = {}
 		version: APP_VERSION,
 		changelog: getChangelogConfig(user),
 		// GitHub is only asked for someone update_check lets see the notice.
-		update: canSeeSection(config.update_check, user, true) ? updateFor(APP_VERSION, latestRelease()) : null
+		update: canSeeUpdate(user) ? updateFor(APP_VERSION, latestRelease()) : null
 	};
 }

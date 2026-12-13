@@ -136,8 +136,9 @@ function mathAnswer(q, locale) {
 	if (v === null) return null;
 	return {
 		kind: 'math',
-		from: { value: q, label: 'Expression' },
-		to: { value: formatNumber(v, locale), label: 'Result' },
+		// A sum and its answer need no captions; conversions keep their units.
+		from: { value: q, label: '' },
+		to: { value: formatNumber(v, locale), label: '' },
 		copy: plainNumber(v)
 	};
 }

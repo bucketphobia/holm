@@ -17,12 +17,12 @@ The 12 utilities you'll use most. Pin this section if nothing else.
 | Hero / modal / command palette      | `surface-3 rounded-xl bloom-focus`        |
 | Sticky header / dropdown / popover  | `surface-2 rounded-xl`                    |
 | Card / integration tile / inline tip| `surface-1 rounded-lg`                    |
-| Pill / chip / status badge          | `surface-0 rounded-pill text-caption`     |
+| Pill / chip / status badge          | `surface-0 rounded-pill text-xs`     |
 | Input field                         | `bg-surface-input rounded-md bloom-focus` |
-| Body text                           | `text-body text-content`                  |
-| Label / button text                 | `text-label font-medium text-content-muted` |
-| Caption / helper text               | `text-caption text-content-dim`           |
-| Group label (results, menus)        | `text-caption font-medium text-content-dim` |
+| Body text                           | `text-sm text-content`                  |
+| Label / button text                 | `text-sm font-medium text-content-muted` |
+| Caption / helper text               | `text-xs text-content-dim`           |
+| Group label (results, menus)        | `text-xs font-medium text-content-dim` |
 | Standard interaction transition     | `transition-colors duration-200`          |
 | Modal entrance                      | `animate-modal-enter`                     |
 | Dimmed backdrop overlay             | `modal-veil` (see Glass)                  |
@@ -97,31 +97,32 @@ Four names, used in lockstep with the surface levels:
 
 Most components inherit a shadow from their `surface-*` class — you rarely apply `shadow-*` directly. The exception is `shadow-bloom`, which is applied via the `bloom-focus` utility on focus-within (see Focus, below).
 
-The legacy `shadow-theme` token is its own deeper drop shadow, still used by `.glass-card` and the modals. Swap it for `shadow-lift` when a component migrates.
+Pick the step by elevation: `shadow-rest` for buttons, `shadow-lift` for menus, popovers and toasts (the `.glass-card` default), and `shadow-theme`, the deepest, for dialogs only. `rest` and `lift` pair a soft cast shadow with a tight dark one at the edge.
 
 ---
 
 ## Type scale
 
-Seven named sizes, each paired with its line-height. **Don't use raw rem values** (`text-[0.78rem]`). The Tailwind defaults `text-xs/sm/base` still resolve, but prefer the named scale. Every size on screen is one of 11, 12, 13, 14, 16, 20, 22 and 24 px; 22 px has no token and is kept for the clock and a calculator's answer.
+Tailwind's own scale, with its line-heights; Holm defines no sizes of its own. **Don't use raw rem or pixel values** (`text-[0.78rem]`). Every size on screen is one of Tailwind's steps.
 
-Buttons are `text-label`, with one exception: an integration row's Connect and Cancel buttons are `text-caption`, the size of the Connected badge that takes their place.
+Buttons are `text-sm`, with one exception: an integration row's Connect and Cancel buttons are `text-xs`, the size of the Connected badge that takes their place.
 
-| Token          | Size            | Line height | Role                                                   |
-| -------------- | --------------- | ----------- | ------------------------------------------------------ |
-| `text-micro`   | 0.6875rem (11)  | 1.35        | Status tags, key hints, badges, initials, version line |
-| `text-caption` | 0.75rem (12)    | 1.4         | Group labels, app names, chips, descriptions, hints    |
-| `text-label`   | 0.8125rem (13)  | 1.5         | Result titles, buttons, facts, field rows, block heads |
-| `text-body`    | 0.875rem (14)   | 1.55        | Paragraphs, the header's date, dialog titles           |
-| `text-reading` | 1rem (16)       | 1.6         | An article in the reader, Configure section titles, the search field |
-| `text-title`   | 1.25rem (20)    | 1.25        | A detail view's title                                  |
-| `text-display` | 1.5rem (24)     | 1.2         | Welcome headings, an event's day                       |
+| Class       | Size          | Role                                                   |
+| ----------- | ------------- | ------------------------------------------------------ |
+| `text-xs`   | 0.75rem (12)  | Status tags, key hints, badges, version line, group labels, app names, chips, descriptions, hints |
+| `text-sm`   | 0.875rem (14) | Result titles, buttons, facts, field rows, block heads, paragraphs, dialog titles; the greeting under the clock on phones |
+| `text-base` | 1rem (16)     | An article in the reader, Configure section titles, the search field; the main page's date on phones; the greeting under the clock |
+| `text-lg`   | 1.125rem (18) | The main page's date, above the clock |
+| `text-xl`   | 1.25rem (20)  | A detail view's title, AM/PM beside the main clock |
+| `text-2xl`  | 1.5rem (24)   | Welcome headings, an event's day, a calculator's answer |
+| `text-8xl` / `text-9xl` | 6rem / 8rem (96 / 128) | The main page's clock, phone / desktop |
 
 **Weights: 400, 500 and 600 only.** Nothing draws at 700; `b` and `strong` are 600.
 
-- **500** for short text: app names, the clock, date and weather, result titles and types, crumbs, facts, field labels, chips, stat labels, group labels, footer hints and every button, the filled primary included (its fill marks it).
+- **500** for short text: app names, the date and weather, result titles and types, crumbs, facts, group labels, footer hints and every button, the filled primary included (its fill marks it).
 - **400** for text read in lines: paragraphs, descriptions, field values, timestamps and hints.
-- **600** for titles and emphasis: dialog, section and detail titles, block heads, `b` and `strong`.
+- **400 in `text-content-dim`** for supporting text beside a value: field labels, chips, tags and stat labels. Thinner and quieter than the value, so the value leads.
+- **600** for titles and emphasis: the main page's clock, dialog, section and detail titles, block heads, `b` and `strong`.
 
 On Windows, Segoe UI has no 500, so short text draws at 400 there. That is expected.
 
@@ -202,7 +203,7 @@ Copy-paste these for common components.
 
 ```html
 <input
-  class="bg-surface-input border border-border-input rounded-md px-3 py-2 text-body text-content
+  class="bg-surface-input border border-border-input rounded-md px-3 py-2 text-sm text-content
          placeholder:text-content-dim outline-none bloom-focus"
   placeholder="Search…"
 />
@@ -210,17 +211,30 @@ Copy-paste these for common components.
 
 ### Button — primary
 
+Solid, with the page's text colour as its fill (white on Dark and Dynamic,
+near-black on Light). One per view; the rest are secondary (outline) or
+ghost. `.btn-primary` in `app.css` carries the fill, hover and focus ring.
+
 ```html
-<button class="bg-surface-card-strong rounded-md px-4 py-2 text-label text-content
-               transition-colors duration-200 hover:bg-surface-card-hover bloom-focus">
+<button class="btn-primary border rounded-md px-4 py-2 text-sm font-medium
+               transition-colors duration-200">
   Save
+</button>
+```
+
+### Button — secondary
+
+```html
+<button class="bg-transparent border border-border-card rounded-md px-4 py-2 text-sm
+               text-content-muted transition-colors duration-200 hover:text-content">
+  Test
 </button>
 ```
 
 ### Button — ghost
 
 ```html
-<button class="rounded-md px-3 py-2 text-label text-content-muted
+<button class="rounded-md px-3 py-2 text-sm text-content-muted
                transition-colors duration-200 hover:text-content hover:bg-surface-card-hover">
   Cancel
 </button>
@@ -230,8 +244,8 @@ Copy-paste these for common components.
 
 ```html
 <div class="surface-1 rounded-lg p-4">
-  <h3 class="text-label text-content mb-1">Card title</h3>
-  <p class="text-caption text-content-muted">Card body copy.</p>
+  <h3 class="text-sm text-content mb-1">Card title</h3>
+  <p class="text-xs text-content-muted">Card body copy.</p>
 </div>
 ```
 
@@ -240,7 +254,7 @@ Copy-paste these for common components.
 ```html
 <div class="fixed inset-0 modal-veil z-[100] flex items-center justify-center p-4">
   <div class="glass-card menu-surface rounded-xl w-full max-w-[480px] p-8 animate-modal-enter">
-    <h2 class="text-title text-content mb-4">Modal title</h2>
+    <h2 class="text-xl text-content mb-4">Modal title</h2>
     …
   </div>
 </div>
@@ -250,7 +264,7 @@ Copy-paste these for common components.
 
 ```html
 <div class="surface-2 rounded-xl mt-1 max-h-[60vh] overflow-y-auto">
-  <button class="w-full text-left px-4 py-2 text-body text-content
+  <button class="w-full text-left px-4 py-2 text-sm text-content
                  transition-colors duration-200 hover:bg-surface-card-hover">
     Option
   </button>
@@ -260,7 +274,7 @@ Copy-paste these for common components.
 ### Pill / chip
 
 ```html
-<a class="surface-0 rounded-pill px-3 py-1 text-caption text-content-muted
+<a class="surface-0 rounded-pill px-3 py-1 text-xs text-content-muted
           transition-colors duration-200 hover:text-content">
   Recent app
 </a>
@@ -269,7 +283,7 @@ Copy-paste these for common components.
 ### Toast
 
 ```html
-<div class="surface-2 rounded-lg px-4 py-3 text-label text-content shadow-lift animate-fade-in-up">
+<div class="surface-2 rounded-lg px-4 py-3 text-sm text-content shadow-lift animate-fade-in-up">
   Saved.
 </div>
 ```
@@ -290,9 +304,9 @@ Small cards that come and go on their own (a calendar reminder, the music player
 ```html
 <form class="surface-3 rounded-xl px-5 h-[56px] flex items-center bloom-focus">
   <svg class="w-5 h-5 text-content-dim shrink-0">…</svg>
-  <input class="flex-1 bg-transparent border-none px-3 outline-none text-body text-content
+  <input class="flex-1 bg-transparent border-none px-3 outline-none text-sm text-content
                 placeholder:text-content-dim" />
-  <kbd class="surface-0 rounded-sm px-1.5 py-0.5 text-micro text-content-muted">/</kbd>
+  <kbd class="surface-0 rounded-sm px-1.5 py-0.5 text-xs text-content-muted">/</kbd>
 </form>
 ```
 
@@ -365,10 +379,10 @@ For the gradual refactor of existing components, here's the legacy → v1 mappin
 | `bg-surface-modal backdrop-blur-xl border border-border-card` (dropdowns) | `surface-2` |
 | `bg-surface-card/30 backdrop-blur-sm` (inline tip) | `surface-0` or `surface-1`         |
 | `bg-surface-overlay backdrop-blur-[6px]` (modal scrim) | `modal-veil` |
-| `shadow-theme`                              | `shadow-lift` (or inherit from `surface-*`) |
+| `shadow-theme` on a button, menu or popover | `shadow-rest` / `shadow-lift`; dialogs keep `shadow-theme` |
 | `rounded-[10px]`                            | `rounded-md`                              |
 | `rounded-2xl` on modals                     | `rounded-xl`                              |
-| `text-[0.65rem] uppercase tracking-[0.2em]` (labels) | `text-caption font-medium` or `text-label font-medium` |
+| `text-[0.65rem] uppercase tracking-[0.2em]` (labels) | `text-xs font-medium` or `text-sm font-medium` |
 | `focus:border-border-pill` (inputs)         | `bloom-focus`                             |
 
 Migration runs as a sequence of small PRs, one cluster of components per PR (modals → dropdowns → cards → pills → inputs). Every PR ships before/after screenshots.

@@ -36,15 +36,16 @@
 		}
 	}
 
+	// Asked on arrival, before onboarding saves anything, so a new user is
+	// still new to the server and gets no history; shown once `ready`.
+	let pending = $state(null);
 	async function check() {
 		const seen = readSeen();
 		const res = await fetch(`/api/changelog${seen ? `?seen=${encodeURIComponent(seen)}` : ''}`);
 		if (!res.ok) return;
 		const data = await res.json();
 		if (data.store === 'local' && data.record) writeSeen(data.version);
-		if (!data.show) return;
-		({ version, releases, store } = data);
-		open = true;
+		if (data.show) pending = data;
 	}
 
 	function close() {
@@ -55,9 +56,16 @@
 	}
 
 	$effect(() => {
-		if (!browser || !ready || checked || siteConfig?.changelog?.enabled === false) return;
+		if (!browser || checked || siteConfig?.changelog?.enabled === false) return;
 		checked = true;
 		check().catch(() => {});
+	});
+
+	$effect(() => {
+		if (!ready || !pending) return;
+		({ version, releases, store } = pending);
+		pending = null;
+		open = true;
 	});
 
 	$effect(() => {
@@ -78,28 +86,24 @@
 		use:dialog={{ label: `What's new in Holm ${version}`, onclose: close }}
 		class="fixed inset-0 modal-veil flex items-center justify-center z-[100] p-4"
 	>
-		<div class="glass-card menu-surface rounded-2xl w-full max-w-[480px] max-h-[80vh] overflow-hidden shadow-theme animate-modal-enter flex flex-col relative">
+		<div class="glass-card menu-surface rounded-xl w-full max-w-[480px] max-h-[80vh] overflow-hidden shadow-theme animate-modal-enter flex flex-col relative">
 			<div class="shrink-0 flex items-center justify-between px-4 py-3 border-b border-border-card">
-				<span class="text-body font-semibold text-content">What's new in Holm <span class="font-mono">v{version}</span></span>
+				<span class="text-sm font-semibold text-content">What's new in Holm <span class="font-mono">v{version}</span></span>
 				<button
 					class="bg-transparent border-none text-content-dim text-2xl cursor-pointer leading-none hover:text-content w-6 h-6 flex items-center justify-center"
 					onclick={close}
 					aria-label="Close"
 				>&times;</button>
 			</div>
-			<div class="px-6 py-4 overflow-y-auto text-content-dim text-label leading-[1.7]">
+			<div class="px-4 py-4 overflow-y-auto text-content-muted text-sm leading-relaxed">
 				{#each releases as r, i (r.version)}
-					{#if releases.length > 1}
-						<h3 class="text-caption font-medium font-mono text-content-dim {i ? 'mt-5' : 'mt-0'} mb-1">v{r.version}{#if r.date} · {r.date}{/if}</h3>
-					{:else if r.date}
-						<p class="text-caption font-mono text-content-dim mt-0 mb-1">{r.date}</p>
-					{/if}
+					<h3 class="text-xs font-medium font-mono text-content-dim {i ? 'mt-5' : 'mt-0'} mb-1">v{r.version}{#if r.date}{' · '}{r.date}{/if}</h3>
 					<div class="notes">{@html r.html}</div>
 				{/each}
 			</div>
 			<div class="shrink-0 flex justify-end px-4 py-3 border-t border-border-card">
 				<button
-					class="py-1.5 px-4 rounded-lg text-label font-medium font-mono bg-surface-card-strong text-content border border-border-card cursor-pointer hover:bg-surface-card-hover transition-colors"
+					class="py-1.5 px-4 rounded-lg text-sm font-medium font-mono bg-surface-card-strong text-content border border-border-card cursor-pointer hover:bg-surface-card-hover transition-colors"
 					onclick={close}
 				>Close</button>
 			</div>
@@ -113,6 +117,6 @@
 	.notes :global(li::marker) { color: var(--color-content-dim); }
 	.notes :global(p) { margin: 0.5rem 0; }
 	.notes :global(strong) { color: var(--color-content); font-weight: 600; }
-	.notes :global(code) { font-size: var(--text-caption); }
+	.notes :global(code) { font-size: var(--text-xs); }
 	.notes :global(a) { color: var(--color-content-muted); text-decoration: underline; }
 </style>
