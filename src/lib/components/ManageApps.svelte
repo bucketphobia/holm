@@ -32,6 +32,7 @@
 	// The running version always has its row, for the Current tag, even
 	// before its section is in the changelog.
 	let releaseRows = $derived.by(() => {
+		if (changelog?.enabled === false) return [];
 		const installed = changelog?.releases || [];
 		const current = installed.some((r) => r.version === version) || !version ? [] : [{ version, date: '', html: '' }];
 		return [...(changelog?.newer || []), ...current, ...installed];
@@ -69,7 +70,7 @@
 	// defaults except who you are; asks once more before it happens.
 	let confirmingReset = $state(false);
 	function resetAccountSettings() {
-		prefs.update((p) => ({ name: p.name, username: p.username, firstLoginAt: p.firstLoginAt, onboarded: p.onboarded }));
+		prefs.replace({ name: $prefs.name, username: $prefs.username, firstLoginAt: $prefs.firstLoginAt, onboarded: $prefs.onboarded });
 		for (const k of ['holm_theme', 'holm_icon_style', 'holm_wallpaper', 'weather_cache', 'weather_location']) localStorage.removeItem(k);
 		confirmingReset = false;
 		loadFromPrefs();
@@ -302,8 +303,10 @@
 		<div
 			class="glass-card menu-surface rounded-xl w-full max-w-[620px] h-[520px] max-md:max-w-full max-md:h-[75vh] max-md:rounded-xl overflow-hidden animate-modal-enter shadow-theme relative flex flex-col"
 		>
-			<!-- Mobile: horizontal tabs -->
-			<div class="hidden max-md:flex shrink-0 px-3 pt-2 pb-1 gap-1 border-b border-border-card overflow-x-auto items-center">
+			<!-- Mobile: horizontal tabs, scrolling on their own so the close
+			     beside them stays on screen however wide they run. -->
+			<div class="hidden max-md:flex shrink-0 px-3 pt-2 pb-1 gap-1 border-b border-border-card items-center">
+				<div class="flex flex-1 min-w-0 gap-1 overflow-x-auto">
 				{#each [
 					{ id: 'appearance', label: 'Appearance' },
 					{ id: 'widgets', label: 'Widgets' },
@@ -316,6 +319,7 @@
 						onclick={() => selectTab(tab.id)}
 					>{tab.label}{#if tab.id === 'about' && updateOut}<span class="update-dot inline" aria-label="Update available"></span>{/if}</button>
 				{/each}
+				</div>
 				<!-- No title bar: on phones the close sits at the tabs' end. -->
 				<button class="configure-close" onclick={requestClose} aria-label="Close" title="Close">
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>

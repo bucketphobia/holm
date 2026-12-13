@@ -86,7 +86,7 @@ What Holm deliberately leaves out: server stats, container health, uptime widget
 
 ## Features
 
-- Per-user app grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / white / grayed)
+- Per-user app grid, bookmarks, theme (dynamic / dark / light), glass (clear / frosted / solid) and icon style (colored / monochrome / muted)
 - 375 Unsplash photos as wallpapers, each credited to its photographer, or your own (a folder or a URL pattern, with an optional self-hosted resizer), picked or rotated daily
 - Brand tiles, Dashboard Icons and Simple Icons, custom mono icons
 - Launcher: frecency ranking, `!photos`-style scopes, `!settings` / `!theme` / `!wall` commands, instant answers for maths (`12*(3+4)`), unit conversions (`5 km in mi`, or just `72f`) and time zones (`3pm ist in london`), `/?q=` and OpenSearch so it can be your browser's search engine
@@ -144,7 +144,7 @@ Holm has no telemetry. These features do talk to public services:
 | `di:` / `si:` / Lucide icons | `cdn.jsdelivr.net`, `cdn.simpleicons.org` | Holm's server, cached a day; visitors' IPs don't reach them |
 | Seerr posters | `image.tmdb.org` | Holm's server |
 | YouTube search (Invidious) | The Invidious server in `integrations.invidious.default_url`, with the query; its thumbnails, which it may fetch from YouTube | Holm's server, only when Invidious is enabled |
-| Update notice | `api.github.com` (Holm's latest release) | Holm's server, at most every 6 hours; `update_check: { enabled: false }` turns it off |
+| Update notice | `api.github.com` (Holm's latest release), and `raw.githubusercontent.com` (that release's `CHANGELOG.md`) when it's newer | Holm's server, at most every 6 hours; `update_check: { enabled: false }` turns it off |
 | Weather | `api.open-meteo.com`; place search `geocoding-api.open-meteo.com`; "use my location" names the place with `nominatim.openstreetmap.org` | The visitor's browser, with the coordinates or the typed place |
 | GitHub integration | `api.github.com`, with the user's own token and the typed query | Holm's server, only for users who connect GitHub |
 | Fallback search | Google by default (`search.url`) | The visitor's browser, only when they send a query there |

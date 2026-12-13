@@ -1,5 +1,5 @@
 <script>
-	// A home video, played the way the iPhone's Photos app plays one: rounded-sm,
+	// A home video, played the way the iPhone's Photos app plays one: rounded,
 	// a big play button in the middle while paused, and a floating glass bar
 	// with the scrubber that fades out while it plays.
 	let { src, poster = '', label = '' } = $props();

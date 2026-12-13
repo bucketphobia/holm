@@ -48,7 +48,7 @@ database:
 # ── Customization ───────────────────────────────────────────
 # When enabled, authenticated users get a Configure panel to:
 #   - Toggle app visibility, reorder apps, add bookmarks
-#   - Switch icon style (Colored / White / Grayed)
+#   - Switch icon style (Colored / Monochrome / Muted)
 # When disabled (the default if this block is missing), there is no Configure
 # panel: the dashboard shows a fixed grid from config, with no user settings.
 customization:
@@ -80,7 +80,7 @@ customization:
 #   name            Display label.
 #   url             Target URL.
 #   icon            Full-color icon (required). Prefixes: di:name (Dashboard Icons), si:name (Simple Icons), or full URL.
-#   icon_mono       Mono icon for white/grayed styles (optional). Same prefixes. Falls back to grayscale.
+#   icon_mono       Mono icon for the Monochrome and Muted styles (optional). Same prefixes. Falls back to grayscale.
 #   tile_color      Hex background for iOS-style brand tile (optional). e.g. "#FF0000".
 #   self_hosted     Marks as self-hosted (shows in onboarding). Default false.
 #   groups          Optional list of OIDC groups, e.g. ["arr"]. Only users in at least

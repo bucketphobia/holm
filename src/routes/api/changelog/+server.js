@@ -19,10 +19,12 @@ export async function GET({ cookies, url }) {
 	const all = await releases();
 	// ?all: every release up to this one, for Configure's About tab, and
 	// those after it up to the latest when the update notice is this user's.
-	// Reading it there records nothing.
+	// Reading it there records nothing. With the changelog off for this
+	// user, no notes are sent: About links to GitHub's instead.
 	if (url.searchParams.has('all')) {
+		if (!getChangelogConfig(user).enabled) return json({ version, enabled: false, releases: [], newer: [] });
 		const newer = canSeeUpdate(user) ? await render(newerReleases(version)) : [];
-		return json({ version, enabled: getChangelogConfig(user).enabled, releases: all.filter((r) => compareVersions(r.version, version) <= 0), newer });
+		return json({ version, enabled: true, releases: all.filter((r) => compareVersions(r.version, version) <= 0), newer });
 	}
 
 	const local = !getAuth().enabled || !(await isDatabaseEnabled());

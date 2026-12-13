@@ -290,7 +290,7 @@ ghost. `.btn-primary` in `app.css` carries the fill, hover and focus ring.
 
 ### Corner stack
 
-Small cards that come and go on their own (a calendar reminder, the music player) live in the bottom-right corner, above the account button on a phone. They share one container, `CornerStack.svelte`, mounted once on the page; each component renders its cards in flow inside it, so a new card pushes the others up instead of covering them. Don't give these cards `position: fixed` or their own offsets. The last child sits nearest the corner, so put what stays longest (the player) last.
+Small cards that come and go on their own (a calendar reminder, the music player) live in the bottom-right corner, above the footer's Edit button on a phone. They share one container, `CornerStack.svelte`, mounted once on the page; each component renders its cards in flow inside it, so a new card pushes the others up instead of covering them. Don't give these cards `position: fixed` or their own offsets. The last child sits nearest the corner, so put what stays longest (the player) last.
 
 ```svelte
 <CornerStack>
@@ -333,7 +333,7 @@ Appearance → Glass** sets `data-glass` on `<html>`.
 | Class                     | Use for                                   |
 | ------------------------- | ----------------------------------------- |
 | `glass-card`              | Cards and toasts: the page's glass (Frosted by default) |
-| `glass-card menu-surface` | Modals, first-run cards, menus, popovers and the account button: same blur, the darker menu tint, so they match the player and text stays readable over white tiles |
+| `glass-card menu-surface` | Modals, first-run cards, menus and popovers: same blur, the darker menu tint, so they match the player and text stays readable over white tiles |
 | `modal-veil`              | The full-screen wrapper behind a modal    |
 | `segmented` / `segmented-item` | Two-to-four-way choices (Theme, Glass, Icon style, units) |
 | `glass-check`             | Checkboxes                                |

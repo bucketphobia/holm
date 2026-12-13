@@ -38,9 +38,10 @@
 		<p class="status">Error %sveltekit.status%</p>
 		<h1>Something went wrong</h1>
 		<p class="message">%sveltekit.error.message%</p>
+		<!-- One way back: this page can't tell whether sign-in is set up, and
+		     Holm sends a signed-out visitor to it from there anyway. -->
 		<nav>
 			<a class="primary" href="/">Back to Holm</a>
-			<a href="/auth/login">Sign in again</a>
 		</nav>
 	</main>
 </body>

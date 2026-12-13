@@ -1143,7 +1143,7 @@ body.search-active .launcher-host { z-index: 40; }
 	margin-top: 0 !important;
 	border-top-left-radius: 0 !important;
 	border-top-right-radius: 0 !important;
-	/* Match the form's radius so the wrapper's rounded-sm shadow aligns with
+	/* Match the form's radius so the wrapper's rounded shadow aligns with
 	   the actual bottom corners of the panel. */
 	border-bottom-left-radius: var(--radius-lg) !important;
 	border-bottom-right-radius: var(--radius-lg) !important;
@@ -2081,7 +2081,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-back:hover, .launcher-detail-close:hover { background: var(--launcher-sel); color: var(--color-content-muted); }
 .launcher-detail-close { display: none; margin: 0 -4px 0 0; }
 .launcher-detail-crumb { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-right: auto; font-size: var(--text-sm); font-weight: 500; color: var(--color-content-dim); }
-/* The app's flat mark in one tone, on a rounded-sm square. */
+/* The app's flat mark in one tone, on a rounded square. */
 .launcher-detail-crumb-icon { flex: 0 0 auto; display: inline-flex; width: 20px; height: 20px; padding: 4px; border-radius: var(--radius-sm); background: var(--color-surface-card-strong); }
 .launcher-detail-crumb-icon img { width: 100%; height: 100%; object-fit: contain; filter: var(--icon-filter-white); opacity: 0.7; }
 .launcher-detail-crumb > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2245,7 +2245,7 @@ body.search-active .launcher-host { z-index: 40; }
 .launcher-detail-filetype:is([data-type='doc'], [data-type='docx']) { --type: #2b6fd9; }
 .launcher-detail-filetype:is([data-type='xls'], [data-type='xlsx'], [data-type='csv']) { --type: #1f8f4e; }
 /* The video player sizes itself to the video's shape, as large as the stage
-   holds, so its rounded-sm corners are the picture's own. */
+   holds, so its rounded corners are the picture's own. */
 .launcher-detail-art:has(.vp) { container-type: inline-size; }
 .vp { position: relative; flex: none; width: min(100cqw, var(--stage) * var(--ar)); aspect-ratio: var(--ar); border-radius: var(--radius-lg); overflow: hidden; background: #000; }
 .launcher-detail-art.is-photo .vp video { width: 100%; height: 100%; max-height: none; object-fit: contain; cursor: pointer; }

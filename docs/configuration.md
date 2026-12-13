@@ -96,7 +96,7 @@ apps:
     name: "Photos"
     url: "https://photos.example.com"
     icon: "di:immich"                      # colored icon (required)
-    icon_mono: "si:immich"                 # mono icon for white/grayed styles (optional)
+    icon_mono: "si:immich"                 # mono icon for the Monochrome and Muted styles (optional)
     tile_color: "#4250AF"                  # brand tile background (optional)
     self_hosted: true                      # listed in onboarding's services slide
     default_visible: true                  # placed on a new user's surface
@@ -197,7 +197,7 @@ Holm fetches `di:` / `si:` icons from their CDNs and serves them itself, so visi
 | Field | Purpose | Example |
 |-------|---------|---------|
 | `icon` | Full-color icon (required) | `"di:immich"`, `"https://example.com/icon.svg"` |
-| `icon_mono` | Mono icon for white/grayed styles (optional) | `"si:immich"`, `"di:immich-light"` |
+| `icon_mono` | Mono icon for the Monochrome and Muted styles (optional) | `"si:immich"`, `"di:immich-light"` |
 | `tile_color` | Brand tile background hex (optional) | `"#FF0000"` |
 
 **Prefixes:**
@@ -295,7 +295,7 @@ Set `default_url` for every integration you enable: it pins the server URL for e
 
 After an update, each user gets a **What's new in vX.Y.Z** dialog the first time they open Holm, with that release's notes from `CHANGELOG.md` (bundled at build time; Holm never asks GitHub). Once closed, it stays closed until the next version. Someone who skipped versions sees every release since the one they last closed it on, and someone signed in who used Holm before 0.6.0 (which added the dialog) sees every release since 0.5.0; a brand-new user doesn't get it at all. Signed-in users' last version is kept on the server, so it follows them across devices. With auth off, everyone is the shared guest, so each browser keeps its own in `localStorage` instead (and so does every user when the database is off).
 
-`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows in Configure's About tab under the name Holm, whatever `branding.name` is, with links to the changelog and to Holm on GitHub. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
+`changelog: { enabled: false }` turns the dialog off for everyone, and `changelog: { groups: ["admins"] }` shows it only to those groups. The version still shows in Configure's About tab under the name Holm, whatever `branding.name` is, with a link to Holm on GitHub. Users who get the dialog also read the changelog there, in place; for anyone else About links to the changelog on GitHub instead. Configure, and with it the version and the update notice, needs `customization.enabled: true`.
 
 ### Groups for onboarding, privacy and What's new
 
@@ -317,7 +317,7 @@ The sign-in screen asks visitors to agree to the Privacy & Terms only when they 
 
 ### Update notice
 
-At most every 6 hours, Holm's server asks GitHub for Holm's latest release (`api.github.com/repos/…/holm/releases/latest`); visitors' browsers never do. When it's newer than the running version, Configure shows `v0.7.0 available` under the version, linking to that release's notes. If GitHub can't be reached or answers with an error, there's no notice, just one line in the log, and Holm asks again 6 hours later. A page load never waits for the check.
+At most every 6 hours, Holm's server asks GitHub for Holm's latest release (`api.github.com/repos/…/holm/releases/latest`); visitors' browsers never do. When it's newer than the running version, the server also reads that release's `CHANGELOG.md` (`raw.githubusercontent.com/…/holm/v<version>/CHANGELOG.md`). The Settings icon and Configure's About tab then carry a red dot until Holm is updated. About says which version is available and shows the newer releases' notes above the installed ones, with the running version tagged **Current**. If GitHub can't be reached or answers with an error, there's no notice, just one line in the log, and Holm asks again 6 hours later. A page load never waits for the check.
 
 ```yaml
 update_check:
