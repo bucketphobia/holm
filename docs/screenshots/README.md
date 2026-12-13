@@ -11,7 +11,7 @@ Every shot is the whole window at a 14-inch MacBook Pro's size (1512×982), and 
 <img src="configure.jpg" width="100%" alt="Configure, Appearance: theme, transparency and icon style, the page position, and the Wallpaper card's two switches">
 <sub>Each person picks their theme and wallpaper</sub>
 
-<img src="looks-dark.jpg" width="100%" alt="The start page dark and frosted, with colored icons over a wallpaper">
+<img src="looks-dark.jpg" width="100%" alt="The start page in the Dynamic theme, with colored icons over a wallpaper">
 <img src="looks-light.jpg" width="100%" alt="The same page light and solid, with monochrome icons">
 <sub>Theme, transparency, icons and wallpaper are each person's own</sub>
 
