@@ -1,6 +1,6 @@
 # Holm
 
-**One home page for everyone in the house, with a Raycast-like launcher for the apps you host.** You set it up once; each person signs in and gets their own start page: their apps, their bookmarks, their wallpaper.
+**One home page for everyone in the house, with a launcher that searches every app you host.** You set it up once; each person signs in and gets their own start page: their apps, their bookmarks, their wallpaper.
 
 <p>
   <a href="https://github.com/man15h/holm/releases/latest"><img src="https://img.shields.io/github/v/release/man15h/holm?color=f5b942&label=release" alt="Latest release"></a>
@@ -16,7 +16,7 @@ Most self-hosted dashboards are built by one admin, for one admin. Holm is for t
 <img src="docs/screenshots/first-visit.gif" width="100%" alt="Ana's first visit: the welcome, the apps Ana was given, how the house keeps Ana's data private and three tips for staying safe; then Ana's start page, Immich's setup guide, and Configure, where the theme goes light, the transparency solid and the wallpaper changes">
 <sub>A first visit that's already set up, then a page to make your own</sub>
 
-### Like Raycast, for the apps you host
+### A launcher for the apps you host
 
 <img src="docs/screenshots/search.gif" width="100%" alt="One search finds a calendar event, films, music and videos; a film, the event, a Vikunja task and an Immich photo each open in place in their own layout">
 <sub>Search every app from one box, and open what it finds</sub>

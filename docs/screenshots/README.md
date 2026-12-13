@@ -18,7 +18,7 @@ Every shot is the whole window at a 14-inch MacBook Pro's size (1512×982), and 
 <img src="mobile.jpg" width="100%" alt="Holm on a phone: the start page and the launcher">
 <sub>On a phone</sub>
 
-## Like Raycast, for the apps you host
+## A launcher for the apps you host
 
 <img src="scope.jpg" width="100%" alt="A search scoped to Karakeep's recipes tag: the chip reads Karakeep › #recipes">
 <sub>Search inside one app with <code>!</code> and its shortcut</sub>
