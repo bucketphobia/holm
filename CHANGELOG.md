@@ -10,6 +10,13 @@ The `[release]` pull request for an alpha copies the lines of the pull
 requests merged since the last release under `## Unreleased`; the release
 pull request renames that heading to the version and date.
 
+## 0.13.1 — 2026-12-13
+
+- **New:** Limit an integration to some groups with `groups:`, like apps. ([#164](https://github.com/man15h/holm/pull/164))
+- **Improved:** A step-by-step guide to writing your own search integration. ([#150](https://github.com/man15h/holm/pull/150))
+- **Fixed:** An app gained later, or added to config, shows on the grid with a New pill. ([#163](https://github.com/man15h/holm/pull/163))
+- **Fixed:** `groups: admins` (one name) showed things to everyone; a bad `groups:` now stops Holm. ([#164](https://github.com/man15h/holm/pull/164))
+
 ## 0.13.0 — 2026-12-13
 
 - **New:** Results open in place, in a detail view shaped by what it shows: documents, photos, videos, recipes, articles, tasks, events, books, code and 3D models. ([#143](https://github.com/man15h/holm/pull/143), [#146](https://github.com/man15h/holm/pull/146), [#149](https://github.com/man15h/holm/pull/149), [#159](https://github.com/man15h/holm/pull/159))
