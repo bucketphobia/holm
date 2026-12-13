@@ -99,7 +99,7 @@ apps:
     icon_mono: "si:immich"                 # mono icon for the Monochrome and Muted styles (optional)
     tile_color: "#4250AF"                  # brand tile background (optional)
     self_hosted: true                      # listed in onboarding's services slide
-    default_visible: true                  # placed on a new user's surface
+    default_visible: true                  # on the grid, including an existing person's when they gain it
     on_click: getting_started              # optional: open (default) | getting_started | menu
     app_store:
       ios: "https://apps.apple.com/..."
@@ -437,7 +437,7 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `auth.registration.enabled` / `url` | bool / URL | `false` | yes | A "Register" link on the sign-in screen, when both are set |
 | `database.enabled` | bool | `true` | restart | `false` = preferences in each browser only, integrations off |
 | `database.path` | path | `./data/holm.db` | restart | `DATABASE_PATH` wins |
-| `customization.enabled` | bool | `false` | yes | Without it there is no Configure panel and the grid is fixed |
+| `customization.enabled` | bool | `false` | yes | Without it there is no Configure panel and the grid is fixed: it shows every `default_visible` app the person can see, in config order, so an app added to config or a group they join later gets a tile and one they lose goes. With it, each person's grid is the one they arranged, and an app they gain later is added at the end, unless they removed it themselves. Either way, an app someone gains gets a New pill until they first open it, for up to 7 days. A grid arranged before customization was turned off is kept and comes back when it is turned on |
 | `apps[]` | list | `[]` | yes | Fields under [Apps](#apps): `id`, `name`, `url`, `icon`, `icon_mono`, `tile_color`, `self_hosted`, `default_visible`, `on_click`, `groups`, `tags` (shown on search results), `app_store`, `browser_extension`, `setup_guide`, `health` ([App health](#app-health)) |
 | `health.source` / `url` / `api_key` / `every` / `page` | | none; `every` `60s` | yes | Where tile health comes from: `kener`, `uptime_kuma`, `gatus`, `cachet` or `http`. Any bad value, or an app with both `monitor` and `url`, is rejected like bad YAML. See [App health](#app-health) |
 | `search.enabled` / `url` / `param` / `name` / `icon` | | on, Google, `q` when the block is missing | yes | The fallback web search. A `search:` block needs `enabled: true` |
