@@ -158,3 +158,11 @@ test('a search result opens its details, with the banner as its thumbnail', asyn
 	assert.deepEqual(res.results[0].detail, { id: 'b1' });
 	assert.equal(res.results[0].thumbnail, '/api/integrations/karakeep/proxy/asset/a_banner');
 });
+
+test('a link bookmark keeps its page as the original; a note or an upload has none', async () => {
+	const note = { id: 'b3', title: 'Gate code', content: { type: 'text', text: 'Code is 4512' } };
+	const upload = { id: 'b5', title: 'Lease', content: { type: 'asset', assetType: 'pdf', assetId: 'a_pdf' } };
+	const { fetch } = fakeFetch({ bookmarks: [bookmark, note, upload] });
+	const res = await bookmarks.query({ config, query: 'x', limit: 24, fetch });
+	assert.deepEqual(res.results.map((r) => r.original), ['https://food.example.com/pasta', undefined, undefined]);
+});

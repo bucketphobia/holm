@@ -1,10 +1,11 @@
 const WEATHER_GREETINGS = {
-	rain: ["Rainy day — stay cozy", "Grab an umbrella"],
-	snow: ["It's a snow day", "Bundle up out there"],
-	storm: ["Stormy skies today"],
-	hot: ["It's scorching out there"],
-	cold: ["Chilly but clear"],
-	clear: ["Beautiful day out there"]
+	rain: ["Rainy day — stay cozy", "Grab an umbrella", "Perfect weather for a cup of tea"],
+	snow: ["It's a snow day", "Bundle up out there", "Snow outside, warm in here"],
+	storm: ["Stormy skies today", "Thunder outside — stay in"],
+	hot: ["It's scorching out there", "Stay cool and hydrated"],
+	cold: ["Chilly but clear", "Crisp and clear today"],
+	clearDay: ["Beautiful day out there", "Clear skies today", "Sunny and bright"],
+	clearEvening: ["Clear evening out there", "Lovely evening", "Clear skies tonight"]
 };
 
 const DAY_GREETINGS = {
@@ -14,13 +15,13 @@ const DAY_GREETINGS = {
 	6: ["Enjoy your weekend"]
 };
 
-const NIGHT_GREETINGS = ["Burning the midnight oil?", "Night owl mode"];
-const EARLY_GREETINGS = ["You're up early!"];
+const NIGHT_GREETINGS = ["Burning the midnight oil?", "Night owl mode", "Up late tonight"];
+const EARLY_GREETINGS = ["You're up early!", "Early start today"];
 
 const TIME_POOLS = {
-	morning: ["Good morning", "Rise and shine", "Top of the morning"],
-	afternoon: ["Good afternoon", "Hope your day's going well"],
-	evening: ["Good evening", "Welcome back"]
+	morning: ["Good morning", "Rise and shine", "Top of the morning", "Morning", "Fresh start today"],
+	afternoon: ["Good afternoon", "Hope your day's going well", "Afternoon", "Hope the day's been kind"],
+	evening: ["Good evening", "Welcome back", "Evening", "Time to wind down"]
 };
 
 function stablePick(arr, seed) {
@@ -51,8 +52,10 @@ export function getGreeting(name, weatherCode, temp) {
 			greeting = stablePick(WEATHER_GREETINGS.hot, seed);
 		} else if (weatherCode === 0 && temp < 10) {
 			greeting = stablePick(WEATHER_GREETINGS.cold, seed);
-		} else if (weatherCode === 0 && h >= 7 && h < 21) {
-			greeting = stablePick(WEATHER_GREETINGS.clear, seed);
+		} else if (weatherCode === 0 && h >= 7 && h < 17) {
+			greeting = stablePick(WEATHER_GREETINGS.clearDay, seed);
+		} else if (weatherCode === 0 && h >= 17 && h < 21) {
+			greeting = stablePick(WEATHER_GREETINGS.clearEvening, seed);
 		}
 	}
 

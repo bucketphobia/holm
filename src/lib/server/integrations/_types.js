@@ -60,6 +60,7 @@
  * @property {string} [thumbnail]               URL of an image; rendered as a tile
  * @property {string} href                      Where to send the user when they click
  * @property {string} [openLabel]               Label for opening `href`, e.g. 'Play'; defaults to 'Open'
+ * @property {string} [original]                The page itself, when `href` is the app's copy of it (a bookmark's site): an "Open original" button names its host
  * @property {{ text: string, color?: string }[]} [tags]  Small chips on the row (a bookmark's tags)
  * @property {object} [detail]                  Params for the adapter's `details`; a click opens the detail view instead of `href`
  * @property {{ key: string, label: string, params: object }} [action]  Runs `actions[key]` with `params` from a button on the result (e.g. 'Request'); a click still opens `href`
@@ -75,7 +76,7 @@
  * @property {boolean} [meta.requested]         Asked for and not there yet: the poster shows a disabled Requested instead of `action`
  * @property {string} [meta.playOn]             The display name of the app `href` plays in (e.g. 'Jellyfin'), for the poster's source icon and the Play button
  * @property {string} [meta.tmdb]               '<movie|tv>:<tmdb id>' — identifies the title across providers
- * @property {{ title: string, artist?: string, duration?: number, stream: string, cover?: string }} [meta.track]  A song Holm can play itself: `stream` is a proxy URL for the audio, `duration` in seconds
+ * @property {{ title: string, artist?: string, album?: string, duration?: number, stream: string, cover?: string }} [meta.track]  A song Holm can play itself: `stream` is a proxy URL for the audio, `duration` in seconds
  * @property {{ done: number, total: number } | null} [meta.progress]  A checklist's ticked and total boxes, shown on the row as 'N/M done'
  * @property {object} [meta.queue]             Params for the adapter's `queue`: an album or playlist Holm can play itself, in turn
  * @property {boolean} [meta.merge]             This result stands for its title: other providers' results with the same `meta.tmdb` are hidden
@@ -107,7 +108,7 @@
  * @property {string} [tagline]                  about block
  * @property {string} [text]                     about block: plain body text, shown as sent with its links clickable; `markdown` or `html` for formatted text
  * @property {string[]} [cast]                   about block: a film's credits, one line of names after the text; people as chips are `chips` with `initials`
- * @property {{ title: string, artist?: string, duration?: number, stream: string, cover?: string }[]} [tracks]  tracks block: an album's or playlist's songs, numbered, as `meta.track`; with the player on, a click plays the result's `meta.queue` from that song
+ * @property {{ title: string, artist?: string, album?: string, duration?: number, stream: string, cover?: string }[]} [tracks]  tracks block: an album's or playlist's songs, numbered, as `meta.track`; with the player on, a click plays the result's `meta.queue` from that song
  */
 
 /**
@@ -274,7 +275,7 @@
  * @property {Record<string, SearchProvider>} [searchProviders]
  * @property {(ctx: AdapterContext & { params: object }) => Promise<Details | null>} [details]  Detail view for a result's `detail` params; null when they're invalid
  * @property {Record<string, Action>} [actions]             Writes triggered from search results
- * @property {(ctx: AdapterContext & { params: object }) => Promise<Array<{ title: string, artist?: string, duration?: number, stream: string, cover?: string }> | null>} [queue]  The tracks for a result's `meta.queue` params, in play order, shaped like `meta.track`; null when the params are invalid
+ * @property {(ctx: AdapterContext & { params: object }) => Promise<Array<{ title: string, artist?: string, album?: string, duration?: number, stream: string, cover?: string }> | null>} [queue]  The tracks for a result's `meta.queue` params, in play order, shaped like `meta.track`; null when the params are invalid
  * @property {Record<string, ProxyHandler>} [proxy]            Optional proxy handlers keyed by name (e.g. 'thumbnail')
  */
 

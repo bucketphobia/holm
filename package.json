@@ -1,7 +1,7 @@
 {
   "name": "holm",
   "private": false,
-  "version": "0.13.1",
+  "version": "0.13.2",
   "license": "MIT",
   "description": "The self-hosted dashboard for your team, family, or org — not just the admin",
   "type": "module",

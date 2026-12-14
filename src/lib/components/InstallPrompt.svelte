@@ -120,10 +120,12 @@
 		.install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
 	}
 	/* The player has the same spot, so while it plays sit on top of it:
-	   its 48px plus an 8px gap. */
-	:global(body:has(.mini-player)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 56px); }
+	   its 48px plus an 8px gap, or the open card's 136px plus 8px. */
+	:global(body:has(.mini-player-wrap)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 56px); }
+	:global(body:has(.mini-player-wrap.is-open)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 144px); }
 	@media (max-width: 767px) {
-		:global(body:has(.mini-player)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
+		:global(body:has(.mini-player-wrap)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
+		:global(body:has(.mini-player-wrap.is-open)) .install-prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 144px); }
 	}
 	.install-prompt-icon { width: 44px; height: 44px; border-radius: var(--radius-md); flex-shrink: 0; }
 	.install-prompt-text { flex: 1; min-width: 0; }

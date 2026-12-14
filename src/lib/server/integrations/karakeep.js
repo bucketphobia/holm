@@ -67,6 +67,7 @@ export default ({ auth, fields, image }) => ({
 							thumbnail: imageOf(bm) ? proxyUrl('asset', imageOf(bm)) : undefined,
 							href: `${base}/dashboard/preview/${bm.id}`,
 							openLabel: 'Open in Karakeep',
+							original: isLink && hostOf(content.url) ? content.url : undefined,
 							detail: KK_ID.test(String(bm.id)) ? { id: String(bm.id) } : undefined
 						};
 					}),

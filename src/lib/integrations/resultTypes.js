@@ -46,11 +46,12 @@
 //           the section a list of files
 //
 // Every result with a link gets the three link buttons; it brings the rest
-// itself (details, play, its `action`, search inside a `filter`), and all of
-// them line up in BUTTONS order.
+// itself (details, play, its `action`, search inside a `filter`, the page
+// it keeps as `original`), and all of them line up in BUTTONS order.
+// Open original comes after the three, which all act on the app's link.
 
 /** The buttons a result can have, in the order the ⌘K panel lists them. */
-export const BUTTONS = ['details', 'play', 'search-inside', 'open', 'open-other-tab', 'copy-link', 'action'];
+export const BUTTONS = ['details', 'play', 'search-inside', 'open', 'open-other-tab', 'copy-link', 'open-original', 'action'];
 
 /**
  * The blocks a detail view is made of, in the order it shows them: `head`

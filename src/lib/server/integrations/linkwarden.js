@@ -58,6 +58,7 @@ export default ({ auth, fields, image }) => ({
 							thumbnail: hasPreview ? proxyUrl('preview', String(link.id)) : undefined,
 							href: `${api.base}/links/${link.id}`,
 							openLabel: 'Open in Linkwarden',
+							original: hostOf(link.url) ? link.url : undefined,
 							detail: LINK_ID.test(String(link.id)) ? { id: String(link.id) } : undefined
 						};
 					}),

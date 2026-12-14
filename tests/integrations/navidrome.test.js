@@ -15,7 +15,7 @@ const navidrome = prepare(navidromeFile);
 const config = { url: 'https://music.example.com/', username: 'sam', salt: 's', token: 't' };
 const ok = (body) => new Response(JSON.stringify({ 'subsonic-response': { status: 'ok', ...body } }), { headers: { 'content-type': 'application/json' } });
 
-const song = (id, title) => ({ id, title, artist: 'The Lanterns', duration: 190, coverArt: `al-${id}` });
+const song = (id, title) => ({ id, title, artist: 'The Lanterns', album: 'Night Songs', duration: 190, coverArt: `al-${id}` });
 
 const replies = {
 	search3: { searchResult3: { album: [{ id: 'al1', name: 'Night Songs', artist: 'The Lanterns', coverArt: 'al-1' }], song: [song('s9', 'Night Drive')] } },
@@ -48,7 +48,7 @@ test('albums and matching playlists can be played; songs keep their track', asyn
 		['Night Songs', 'Album · The Lanterns', { type: 'album', id: 'al1' }, false],
 		['Night mix', 'Playlist · 42 songs', { type: 'playlist', id: 'pl1' }, false],
 		['One night', 'Playlist · 1 song', { type: 'playlist', id: 'pl3' }, false],
-		['Night Drive', 'Song · The Lanterns', null, true]
+		['Night Drive', 'Song · The Lanterns · Night Songs', null, true]
 	]);
 	assert.equal(results[1].href, 'https://music.example.com/app/#/playlist/pl1/show');
 	assert.deepEqual(results.map((r) => r.detail || null), [{ type: 'album', id: 'al1' }, { type: 'playlist', id: 'pl1' }, { type: 'playlist', id: 'pl3' }, null]);
@@ -70,6 +70,7 @@ test('an album queues its tracks in order', async () => {
 	assert.deepEqual(tracks[0], {
 		title: 'One',
 		artist: 'The Lanterns',
+		album: 'Night Songs',
 		duration: 190,
 		stream: '/api/integrations/navidrome/proxy/stream/s1',
 		cover: '/api/integrations/navidrome/proxy/cover/al-s1'
