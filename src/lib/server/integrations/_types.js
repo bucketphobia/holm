@@ -60,6 +60,7 @@
  * @property {string} [thumbnail]               URL of an image; rendered as a tile
  * @property {string} href                      Where to send the user when they click
  * @property {string} [openLabel]               Label for opening `href`, e.g. 'Play'; defaults to 'Open'
+ * @property {string} [original]                The page itself, when `href` is the app's copy of it (a bookmark's site): an "Open original" button names its host
  * @property {{ text: string, color?: string }[]} [tags]  Small chips on the row (a bookmark's tags)
  * @property {object} [detail]                  Params for the adapter's `details`; a click opens the detail view instead of `href`
  * @property {{ key: string, label: string, params: object }} [action]  Runs `actions[key]` with `params` from a button on the result (e.g. 'Request'); a click still opens `href`

@@ -13,11 +13,11 @@
 <div class:inline-row={inline}>
 	{#if inline && hint}
 		<div class="min-w-0">
-			<div class="text-xs text-content-muted whitespace-nowrap">{label}</div>
+			<div class="text-sm text-content-muted whitespace-nowrap">{label}</div>
 			<div class="text-xs text-content-dim mt-0.5">{hint}</div>
 		</div>
 	{:else}
-		<div class={inline ? 'text-xs text-content-muted whitespace-nowrap' : 'text-sm font-medium text-content-dim mb-2'}>{label}</div>
+		<div class={inline ? 'text-sm text-content-muted whitespace-nowrap' : 'text-sm font-medium text-content-dim mb-2'}>{label}</div>
 	{/if}
 	<div class="segmented" class:compact={compact || inline} role="radiogroup" aria-label={label}>
 		{#each options as opt}

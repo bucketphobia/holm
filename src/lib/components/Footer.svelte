@@ -12,11 +12,11 @@
 </script>
 
 <div class="dashboard-footer grid grid-cols-[1fr_auto_1fr] max-md:grid-cols-[1fr_auto] items-center gap-3 pt-6 text-xs text-content-dim">
-	<div class="flex items-center gap-3 min-w-0">
+	<div class="footer-legal flex items-center gap-3 min-w-0">
 		{#if brand}<span>{brandName}</span>{/if}
 		{#if brand && privacyEnabled && onOpenPrivacy}
 			<span class="opacity-40">&middot;</span>
-			<button class="bg-transparent border-none text-content-dim font-mono text-xs cursor-pointer p-0 no-underline hover:text-content-muted" onclick={onOpenPrivacy}>Privacy & Terms</button>
+			<button class="bg-transparent border-none text-content-dim font-mono cursor-pointer p-0 no-underline hover:text-content-muted" onclick={onOpenPrivacy}>Privacy & Terms</button>
 		{/if}
 	</div>
 	{#if credit}
@@ -34,8 +34,9 @@
 </div>
 
 <style>
-	/* The credit sits a step below the corners: a size smaller, and dim
-	   on a photo too (app.css). */
+	/* The brand, Privacy & Terms and the credit sit a step below the
+	   corners: a size smaller, and dim on a photo too (app.css). */
+	.footer-legal,
 	.footer-credit { font-size: 0.6875rem; }
 	.footer-credit:hover { text-decoration: underline; text-underline-offset: 3px; }
 </style>

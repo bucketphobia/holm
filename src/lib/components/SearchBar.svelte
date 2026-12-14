@@ -423,6 +423,15 @@
 		return [open, other, copy];
 	}
 
+	// A bookmark's own page, beside the app's copy of it: "Open original ·
+	// github.com", in a new tab. Null for anything but http(s).
+	function originalLink(r) {
+		const url = r.original && safeUrl(r.original);
+		if (!url) return null;
+		const host = new URL(url).hostname.replace(/^www\./, '');
+		return { label: `Open original · ${host}`, run: () => openUrl(url, true) };
+	}
+
 	// Result actions run in place (e.g. Seerr's Request): the list stays open
 	// and the poster's badge reports how it went. Keyed by result key. They
 	// never run on a plain click or Enter, which open the title; the poster
@@ -497,6 +506,7 @@
 			details: r.detail && { label: 'Show details', run: () => openDetail(key, p, r) },
 			play: player && { label: 'Play', run: player.run },
 			'search-inside': r.filter && { label: `Search in ${r.filter.label}`, run: () => drillIn(p, r) },
+			'open-original': originalLink(r),
 			action: extra?.run && extra
 		};
 		const links = { open, 'open-other-tab': other, 'copy-link': copy };
@@ -651,6 +661,7 @@
 		open: detailView.r.href
 			? { ...(detailPlayer ? { label: `Open in ${detailView.p.integrationName}` } : openOn(detailView.p, detailView.r)), run: () => openUrl(detailView.r.href, true) }
 			: null,
+		original: originalLink(detailView.r),
 		// An event's video call. The label names the host, since anyone who
 		// sends an invite picks the link.
 		call: detailView.data?.call && /^https:\/\//.test(detailView.data.call)
@@ -1200,9 +1211,17 @@
 		// The keyboard opening or closing changes how much room the results
 		// have below the bar.
 		const vv = window.visualViewport;
-		const onViewport = () => recomputeResultsMaxHeight();
+		// The first focus scrolls the window to the input even though the body
+		// is fixed, and the keyboard's last resize can land before that scroll
+		// settles, which left the bar under the keyboard until it was closed
+		// and reopened. Undo that scroll, then measure again.
+		const onViewport = () => {
+			if (inlineOpen && window.scrollY !== 0 && window.matchMedia('(max-width: 767px)').matches) window.scrollTo(0, 0);
+			recomputeResultsMaxHeight();
+		};
 		vv?.addEventListener('resize', onViewport);
 		vv?.addEventListener('scroll', onViewport);
+		window.addEventListener('scroll', onViewport);
 
 		return () => {
 			document.removeEventListener('keydown', onKeydown);
@@ -1211,6 +1230,7 @@
 			window.removeEventListener('resize', onResize);
 			vv?.removeEventListener('resize', onViewport);
 			vv?.removeEventListener('scroll', onViewport);
+			window.removeEventListener('scroll', onViewport);
 		};
 	});
 
@@ -1222,6 +1242,9 @@
 		inlineOpen;
 		untrack(recomputeResultsMaxHeight);
 		requestAnimationFrame(recomputeResultsMaxHeight);
+		// Once more after the keyboard has finished sliding in.
+		const t = setTimeout(recomputeResultsMaxHeight, 500);
+		return () => clearTimeout(t);
 	});
 
 	function handleSubmit(e) {

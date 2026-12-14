@@ -201,18 +201,76 @@
 	const navType = $derived(currentSlideType());
 	const lastSlide = $derived(slide === totalSlides - 1);
 
-	// The services list keeps every blurb whole and scrolls inside the slide;
-	// a fade on the bottom edge says there is more until the end is reached.
+	// The services list keeps every blurb whole and scrolls inside the slide.
+	// When they don't all fit, the list stops partway through a row, so one is
+	// plainly cut off, the bottom edge fades, and a "N more" button under it
+	// counts the rows not yet in full view and scrolls to them.
+	const MORE_BUTTON_ROOM = 34; // .services-more: its height and margin
+	let servicesFrame = $state();
 	let servicesEl = $state();
-	let servicesMore = $state(false);
+	let servicesPeek = $state(null);
+	let servicesHidden = $state(0);
 	function checkServices() {
-		if (servicesEl) servicesMore = servicesEl.scrollTop + servicesEl.clientHeight < servicesEl.scrollHeight - 4;
+		if (!servicesEl) return;
+		const bottom = servicesEl.scrollTop + servicesEl.clientHeight;
+		servicesHidden = [...servicesEl.children].filter((row) => row.offsetTop + row.offsetHeight > bottom + 1).length;
+	}
+	function fitServices() {
+		if (!servicesFrame || !servicesEl) return;
+		const room = servicesFrame.clientHeight;
+		const rows = [...servicesEl.children];
+		const last = rows.at(-1);
+		if (!last || last.offsetTop + last.offsetHeight <= room) {
+			servicesPeek = null;
+		} else {
+			// The list fills the room above the button. If its edge then shows
+			// too little or too much of a row to read as cut off, it ends at the
+			// middle of the last row that fits by half instead.
+			const space = room - MORE_BUTTON_ROOM;
+			const edge = rows.find((row) => row.offsetTop + row.offsetHeight > space);
+			const shown = edge ? (space - edge.offsetTop) / edge.offsetHeight : 1;
+			if (shown >= 0.25 && shown <= 0.75) {
+				servicesPeek = space;
+			} else {
+				const mids = rows.map((row) => row.offsetTop + row.offsetHeight / 2).filter((mid) => mid <= space);
+				servicesPeek = mids.length ? Math.floor(mids.at(-1)) : space;
+			}
+		}
+		requestAnimationFrame(checkServices);
+	}
+	function scrollOn(el) {
+		const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		el?.scrollBy({ top: el.clientHeight * 0.75, behavior: smooth ? 'smooth' : 'auto' });
+	}
+
+	// Any other slide too long for the card (house rules on a short screen)
+	// gets the same cue: its bottom edge fades and a button under it counts
+	// the rows not yet in full view, or says "More" when only text is left.
+	let slideEl = $state();
+	let slideMore = $state('');
+	function checkSlide() {
+		if (!slideEl) return;
+		const bottom = slideEl.scrollTop + slideEl.clientHeight;
+		if (slideEl.scrollHeight <= bottom + 1) {
+			slideMore = '';
+			return;
+		}
+		const edge = slideEl.getBoundingClientRect().bottom;
+		const hidden = [...slideEl.querySelectorAll('[data-row]')].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
+		slideMore = hidden ? `${hidden} more` : 'More';
 	}
 	$effect(() => {
-		if (!servicesEl) return;
-		const ro = new ResizeObserver(checkServices);
-		ro.observe(servicesEl);
-		checkServices();
+		if (!slideEl) return;
+		const ro = new ResizeObserver(checkSlide);
+		ro.observe(slideEl);
+		checkSlide();
+		return () => ro.disconnect();
+	});
+	$effect(() => {
+		if (!servicesFrame) return;
+		const ro = new ResizeObserver(fitServices);
+		ro.observe(servicesFrame);
+		fitServices();
 		return () => ro.disconnect();
 	});
 </script>
@@ -290,7 +348,7 @@
 			     on-screen. -->
 			<div class="p-8 pb-0 flex flex-col overflow-x-hidden min-h-0 {slideHeight ? '' : 'h-[27rem] max-md:h-[33.5rem]'}" style={slideHeight ? `height: ${slideHeight}px` : ''}>
 				{#key slide}
-				<div class="flex-1 flex flex-col items-center justify-center-safe animate-slide-in overflow-y-auto min-h-0">
+				<div class="flex-1 flex flex-col items-center justify-center-safe animate-slide-in overflow-y-auto min-h-0 slide-scroll" class:more={slideMore} bind:this={slideEl} onscroll={checkSlide}>
 				{#if currentSlideType() === 'welcome'}
 					<div class="flex flex-col w-full">
 						<div class="flex items-center justify-center mb-4">
@@ -314,9 +372,10 @@
 					<div class="flex flex-col w-full h-full min-h-0">
 						<h2 class="text-2xl font-semibold mb-1 text-center">What you get</h2>
 						<p class="text-content-dim text-xs mb-5 text-center">Included with your account — no extra cost</p>
-						<div class="services-list min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-1" class:more={servicesMore} bind:this={servicesEl} onscroll={checkServices}>
+						<div class="min-h-0 flex-1 flex flex-col" bind:this={servicesFrame}>
+						<div class="services-list relative min-h-0 overflow-y-auto overscroll-contain space-y-0.5" class:more={servicesHidden > 0} style:max-height={servicesPeek != null ? `${servicesPeek}px` : null} bind:this={servicesEl} onscroll={checkServices}>
 							{#each services as svc, i}
-								<div class="flex items-center gap-3 px-2 py-2.5 min-w-0">
+								<div class="flex items-center gap-3 px-2 py-2 min-w-0">
 									<AppIcon icon={svc.icon} name={svc.name} size="w-4 h-4" wrapSize="w-6 h-6" wrap />
 									<div class="flex flex-col min-w-0">
 										<span class="text-sm text-content font-medium">{svc.name}</span>
@@ -324,6 +383,13 @@
 									</div>
 								</div>
 							{/each}
+						</div>
+						{#if servicesHidden > 0}
+							<button type="button" class="services-more" onclick={() => scrollOn(servicesEl)}>
+								{servicesHidden} more
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+							</button>
+						{/if}
 						</div>
 						<p class="text-content-dim text-xs mt-auto pt-4 text-center">All self-hosted on our hardware. Your data never leaves.</p>
 					</div>
@@ -343,7 +409,7 @@
 						{/if}
 						<div class="space-y-1">
 							{#each s.items || [] as item}
-								<div class="flex gap-3 items-start px-2 py-2.5">
+								<div class="flex gap-3 items-start px-2 py-2.5" data-row>
 									<img src={item.icon ? resolveSlideIcon(item.icon) : defaultListIcon} alt="" class="w-3.5 h-3.5 mt-0.5 shrink-0 list-icon" onerror={(e) => e.target.style.display = 'none'} />
 									{#if item.title}
 										<p class="text-content-muted text-sm leading-relaxed m-0"><strong class="text-content">{item.title}</strong> — {item.desc}</p>
@@ -369,6 +435,12 @@
 
 				{/if}
 				</div>
+				{#if slideMore}
+					<button type="button" class="services-more" onclick={() => scrollOn(slideEl)}>
+						{slideMore}
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+					</button>
+				{/if}
 				{/key}
 			</div>
 
@@ -411,6 +483,31 @@
 {/if}
 
 <style>
+	/* A slide scrolls without a bar: on the card's padding it floated in from
+	   the edge. The services list's fade says when there is more. */
+	.slide-scroll,
+	.services-list { scrollbar-width: none; }
+	.slide-scroll::-webkit-scrollbar,
+	.services-list::-webkit-scrollbar { display: none; }
+	/* Under the cut-off row, centred: a quiet pill that scrolls the list on. */
+	.services-more {
+		align-self: center;
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin-top: 6px;
+		padding: 3px 10px 3px 12px;
+		border: 1px solid var(--color-border-pill);
+		border-radius: 999px;
+		background: var(--color-surface-input);
+		color: var(--color-content-muted);
+		font-size: var(--text-xs);
+		cursor: pointer;
+	}
+	.services-more:hover { color: var(--color-content); }
+	.services-more svg { width: 14px; height: 14px; }
+	.slide-scroll.more,
 	.services-list.more {
 		mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
 		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);

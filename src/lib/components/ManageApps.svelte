@@ -401,7 +401,7 @@
 					<!-- Where the clock, search and apps sit between the corners. -->
 					<div class="widget-setting flush"><UnitPicker key="layoutPosition" label="Page position" hint="Where the clock and apps sit" options={layoutPositions} fallback="top" inline /></div>
 					<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={openInNewTab} onclick={toggleOpenInNewTab}>
-						<span class="text-xs text-content-muted whitespace-nowrap">Open apps in new tab</span>
+						<span class="text-sm text-content-muted whitespace-nowrap">Open apps in new tab</span>
 						{@render switchKnob(openInNewTab)}
 					</button>
 				</div>
@@ -412,7 +412,7 @@
 					<!-- One card: the switches, the picker, then the credit. -->
 					<div class="widget-card">
 						<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={wallpaperEnabled && theme === 'auto'} aria-label="Wallpaper" onclick={toggleWallpaper}>
-							<span class="text-xs text-content-muted whitespace-nowrap">Photo wallpaper{theme !== 'auto' ? ' (Dynamic theme only)' : ''}</span>
+							<span class="text-sm text-content-muted whitespace-nowrap">Photo wallpaper{theme !== 'auto' ? ' (Dynamic theme only)' : ''}</span>
 							{@render switchKnob(wallpaperEnabled && theme === 'auto')}
 						</button>
 						{#if wallpaperEnabled && theme === 'auto'}
@@ -420,7 +420,7 @@
 							     today's photo; picking one below turns it off too. -->
 							<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={!wallpaperId} onclick={() => selectWallpaper(wallpaperId ? null : (siteConfig?.wallpapers?.today ?? 1))}>
 								<span class="min-w-0">
-									<span class="block text-xs text-content-muted whitespace-nowrap">Daily rotation</span>
+									<span class="block text-sm text-content-muted whitespace-nowrap">Daily rotation</span>
 									<span class="block text-xs text-content-dim mt-0.5">A new photo every day</span>
 								</span>
 								{@render switchKnob(!wallpaperId)}
@@ -474,7 +474,7 @@
 						     picker. -->
 						{@const creditOn = $prefs.wallpaperCredit !== false}
 						<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={creditOn} aria-label="Show photo credit" onclick={() => prefs.update((p) => ({ ...p, wallpaperCredit: !creditOn }))}>
-							<span class="text-xs text-content-muted whitespace-nowrap">Show photo credit</span>
+							<span class="text-sm text-content-muted whitespace-nowrap">Show photo credit</span>
 							{@render switchKnob(creditOn)}
 						</button>
 					{/if}
@@ -540,7 +540,7 @@
 										     on unless switched off. -->
 										{@const sOn = $prefs[setting.key] !== false}
 										<button class="widget-setting setting-switch-row" role="switch" aria-checked={sOn} onclick={() => prefs.update((p) => ({ ...p, [setting.key]: !sOn }))}>
-											<span class="text-xs text-content-muted whitespace-nowrap">{setting.label}</span>
+											<span class="text-sm text-content-muted whitespace-nowrap">{setting.label}</span>
 											{@render switchKnob(sOn)}
 										</button>
 									{:else}
@@ -599,9 +599,8 @@
 					<div class="widget-card">
 						{#each connectedIntegrations as it (it.id)}
 							<button class="profile-row w-full bg-transparent border-none cursor-pointer text-left font-mono" onclick={() => manageIntegration(it.id)}>
-								<span class="w-7 h-7 rounded-md bg-surface-input border border-border-card flex items-center justify-center shrink-0">
-									<AppIcon icon={resolveIcon(it.icon)} name={it.name} size="w-4 h-4" iconStyle="colored" />
-								</span>
+								<!-- The app's icon as on the dashboard and in Integrations: the chosen icon style. -->
+								<AppIcon icon={resolveIcon(it.icon)} name={it.name} size="w-4 h-4" wrapSize="w-7 h-7" {iconStyle} wrap />
 								<span class="flex-1 min-w-0">
 									<span class="block truncate text-sm text-content">{it.name}</span>
 									{#if it.userState?.config?.userName}<span class="block truncate text-xs text-content-dim">{it.userState.config.userName}</span>{/if}

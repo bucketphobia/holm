@@ -575,6 +575,13 @@
 				<span>{v.open.label}</span>
 			</button>
 		{/if}
+		{#if v.original}
+			<!-- The bookmarked page itself, beside the app's copy: a globe, so the two don't read the same. -->
+			<button type="button" class="launcher-detail-btn" onmousedown={(e) => e.preventDefault()} onclick={v.original.run}>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></svg>
+				<span>{v.original.label}</span>
+			</button>
+		{/if}
 		{#if v.call}
 			<!-- An event's only action, Join call is the filled one. -->
 			<button type="button" class="launcher-detail-btn" class:is-primary={!v.request && !v.play && !v.open} onmousedown={(e) => e.preventDefault()} onclick={v.call.run}>
