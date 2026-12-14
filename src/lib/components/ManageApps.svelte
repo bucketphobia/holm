@@ -412,7 +412,7 @@
 					<!-- One card: the switches, the picker, then the credit. -->
 					<div class="widget-card">
 						<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={wallpaperEnabled && theme === 'auto'} aria-label="Wallpaper" onclick={toggleWallpaper}>
-							<span class="text-sm text-content-muted whitespace-nowrap">Photo wallpaper{theme !== 'auto' ? ' (Dynamic theme only)' : ''}</span>
+							<span class="switch-label text-sm text-content-muted">Photo wallpaper{theme !== 'auto' ? ' (Dynamic theme only)' : ''}</span>
 							{@render switchKnob(wallpaperEnabled && theme === 'auto')}
 						</button>
 						{#if wallpaperEnabled && theme === 'auto'}
@@ -755,8 +755,10 @@
 	.configure-close:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
 	.configure-close svg { width: 1.1rem; height: 1.1rem; }
 		/* An on/off row: the label left, the switch right. */
-	.setting-switch-row { justify-content: space-between; width: 100%; background: transparent; border-left: none; border-right: none; border-bottom: none; cursor: pointer; text-align: left; font: inherit; }
+	.setting-switch-row { justify-content: space-between; gap: 0.75rem; width: 100%; background: transparent; border-left: none; border-right: none; border-bottom: none; cursor: pointer; text-align: left; font: inherit; }
 	.widget-setting.setting-switch-row > :global(*) { flex: none; }
+	/* The one label long enough to meet its switch on a narrow phone wraps instead. */
+	.widget-setting.setting-switch-row > .switch-label { flex: 0 1 auto; min-width: 0; }
 	.widget-setting > :global(*) { flex: 1; min-width: 0; }
 	@media (max-width: 767px) {
 		.widget-setting { padding-left: 0.75rem; }
