@@ -15,7 +15,7 @@ const navidrome = prepare(navidromeFile);
 const config = { url: 'https://music.example.com/', username: 'sam', salt: 's', token: 't' };
 const ok = (body) => new Response(JSON.stringify({ 'subsonic-response': { status: 'ok', ...body } }), { headers: { 'content-type': 'application/json' } });
 
-const song = (id, title) => ({ id, title, artist: 'The Lanterns', duration: 190, coverArt: `al-${id}` });
+const song = (id, title) => ({ id, title, artist: 'The Lanterns', album: 'Night Songs', duration: 190, coverArt: `al-${id}` });
 
 const replies = {
 	search3: { searchResult3: { album: [{ id: 'al1', name: 'Night Songs', artist: 'The Lanterns', coverArt: 'al-1' }], song: [song('s9', 'Night Drive')] } },
@@ -70,6 +70,7 @@ test('an album queues its tracks in order', async () => {
 	assert.deepEqual(tracks[0], {
 		title: 'One',
 		artist: 'The Lanterns',
+		album: 'Night Songs',
 		duration: 190,
 		stream: '/api/integrations/navidrome/proxy/stream/s1',
 		cover: '/api/integrations/navidrome/proxy/cover/al-s1'

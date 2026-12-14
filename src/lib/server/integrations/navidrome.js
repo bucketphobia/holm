@@ -235,6 +235,7 @@ function trackFor(song, proxyUrl) {
 	return {
 		title: song.title || 'Untitled',
 		artist: song.artist || '',
+		album: song.album || '',
 		duration: Number(song.duration) || 0,
 		stream: proxyUrl('stream', song.id),
 		cover: song.coverArt && COVER_ID.test(song.coverArt) ? proxyUrl('cover', song.coverArt) : undefined
