@@ -10,6 +10,15 @@ The `[release]` pull request for an alpha copies the lines of the pull
 requests merged since the last release under `## Unreleased`; the release
 pull request renames that heading to the version and date.
 
+## 0.13.2 — 2026-12-14
+
+- **New:** The music player opens into a card with Previous, Next and seeking. ([#167](https://github.com/man15h/holm/pull/167))
+- **New:** Bookmarks have an Open original button for the saved page. ([#168](https://github.com/man15h/holm/pull/168))
+- **Improved:** Settings labels match the rest of the text; Profile icons follow your icon style. ([#168](https://github.com/man15h/holm/pull/168))
+- **Improved:** Onboarding shows when the service list scrolls. ([#168](https://github.com/man15h/holm/pull/168))
+- **Fixed:** On a phone, the first tap on search keeps the bar above the keyboard. ([#168](https://github.com/man15h/holm/pull/168))
+- **Fixed:** A clear evening no longer greets you with "Beautiful day". ([#168](https://github.com/man15h/holm/pull/168))
+
 ## 0.13.1 — 2026-12-13
 
 - **New:** Limit an integration to some groups with `groups:`, like apps. ([#164](https://github.com/man15h/holm/pull/164))
