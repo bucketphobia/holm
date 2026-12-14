@@ -48,7 +48,7 @@ test('albums and matching playlists can be played; songs keep their track', asyn
 		['Night Songs', 'Album · The Lanterns', { type: 'album', id: 'al1' }, false],
 		['Night mix', 'Playlist · 42 songs', { type: 'playlist', id: 'pl1' }, false],
 		['One night', 'Playlist · 1 song', { type: 'playlist', id: 'pl3' }, false],
-		['Night Drive', 'Song · The Lanterns', null, true]
+		['Night Drive', 'Song · The Lanterns · Night Songs', null, true]
 	]);
 	assert.equal(results[1].href, 'https://music.example.com/app/#/playlist/pl1/show');
 	assert.deepEqual(results.map((r) => r.detail || null), [{ type: 'album', id: 'al1' }, { type: 'playlist', id: 'pl1' }, { type: 'playlist', id: 'pl3' }, null]);
