@@ -62,3 +62,10 @@ test('a search result opens its details', async () => {
 	assert.deepEqual(res.results[0].detail, { id: '7' });
 	assert.equal(res.results[0].href, 'https://lw.example.com/links/7');
 });
+
+test('a link keeps its page as the original; an upload has none', async () => {
+	const upload = { ...link, id: 8, name: 'Lease', url: null, type: 'pdf' };
+	const { fetch } = fakeFetch({ data: { links: [link, upload] } });
+	const res = await linkwarden.searchProviders.links.query({ config, query: 'x', limit: 24, fetch });
+	assert.deepEqual(res.results.map((r) => r.original), ['https://www.food.example.com/pasta', undefined]);
+});

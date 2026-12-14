@@ -212,8 +212,8 @@
 	let servicesHidden = $state(0);
 	function checkServices() {
 		if (!servicesEl) return;
-		const bottom = servicesEl.scrollTop + servicesEl.clientHeight;
-		servicesHidden = [...servicesEl.children].filter((row) => row.offsetTop + row.offsetHeight > bottom + 1).length;
+		const edge = servicesEl.getBoundingClientRect().bottom;
+		servicesHidden = [...servicesEl.children].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
 	}
 	function fitServices() {
 		if (!servicesFrame || !servicesEl) return;

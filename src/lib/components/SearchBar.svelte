@@ -1221,7 +1221,11 @@
 		};
 		vv?.addEventListener('resize', onViewport);
 		vv?.addEventListener('scroll', onViewport);
-		window.addEventListener('scroll', onViewport);
+		// A page scroll only matters while search is open.
+		const onWindowScroll = () => {
+			if (inlineOpen) onViewport();
+		};
+		window.addEventListener('scroll', onWindowScroll);
 
 		return () => {
 			document.removeEventListener('keydown', onKeydown);
@@ -1230,7 +1234,7 @@
 			window.removeEventListener('resize', onResize);
 			vv?.removeEventListener('resize', onViewport);
 			vv?.removeEventListener('scroll', onViewport);
-			window.removeEventListener('scroll', onViewport);
+			window.removeEventListener('scroll', onWindowScroll);
 		};
 	});
 
