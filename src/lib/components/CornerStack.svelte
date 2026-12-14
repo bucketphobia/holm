@@ -28,11 +28,14 @@
 		.corner-stack { right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px); }
 	}
 	/* Below 1024px the 300px player in the middle reaches the corner, so
-	   while it plays the cards sit on top of it: its 48px plus an 8px gap. */
+	   while it plays the cards sit on top of it: its 48px plus an 8px gap,
+	   or the open card's 136px plus 8px. */
 	@media (max-width: 1023px) {
-		:global(body:has(.mini-player)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 56px); }
+		:global(body:has(.mini-player-wrap)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 56px); }
+		:global(body:has(.mini-player-wrap.is-open)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + 144px); }
 	}
 	@media (max-width: 767px) {
-		:global(body:has(.mini-player)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
+		:global(body:has(.mini-player-wrap)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 56px); }
+		:global(body:has(.mini-player-wrap.is-open)) .corner-stack { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + 50px + 10px + 144px); }
 	}
 </style>

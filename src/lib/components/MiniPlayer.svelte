@@ -34,6 +34,8 @@
 	let byTouch = $state(false);
 	let grown = $state(false);
 	let hoverTimer;
+	// Set when the pointer leaves mid-drag; the card closes on the release.
+	let closeOnRelease = false;
 	let lastPointer = 'mouse';
 	let card = $state(null);
 	let opener = $state(null);
@@ -192,8 +194,10 @@
 	function fail() {
 		if (!track) return;
 		const cur = get(queue);
+		// Read before playAt: it moves `track` on to the next song.
+		const title = track.title;
 		if (cur && playAt(cur, cur.index + 1)) {
-			skipped = track.title;
+			skipped = title;
 			clearTimeout(skippedTimer);
 			skippedTimer = setTimeout(() => (skipped = ''), 4000);
 			return;
@@ -210,21 +214,30 @@
 
 	function hide() {
 		clearTimeout(hoverTimer);
-		open = byTouch = volumeOpen = false;
+		open = byTouch = volumeOpen = closeOnRelease = false;
 	}
 
 	function enter(e) {
 		if (e.pointerType !== 'mouse') return;
 		clearTimeout(hoverTimer);
+		closeOnRelease = false;
 		if (!open) hoverTimer = setTimeout(() => show(false), 150);
 	}
 
 	// Closes a beat after the pointer leaves, so slipping off the edge doesn't
-	// snap it shut; not while a keyboard user is inside it.
+	// snap it shut; not while a keyboard user is inside it, and not in the
+	// middle of a drag on the seek bar or the volume slider.
 	function leave(e) {
 		clearTimeout(hoverTimer);
 		if (e.pointerType !== 'mouse' || !open || byTouch || wrap?.querySelector(':focus-visible')) return;
+		if (e.buttons) return void (closeOnRelease = true);
 		hoverTimer = setTimeout(hide, 300);
+	}
+
+	function release() {
+		if (!closeOnRelease) return;
+		closeOnRelease = false;
+		if (open && !wrap?.matches(':hover')) hoverTimer = setTimeout(hide, 300);
 	}
 
 	// Tab onto the pill opens the card with Play focused; Tab or Shift+Tab out
@@ -288,7 +301,7 @@
 	}
 </script>
 
-<svelte:window onpointerdown={pointerOutside} onkeydown={onEscape} />
+<svelte:window onpointerdown={pointerOutside} onpointerup={release} onkeydown={onEscape} />
 
 <audio
 	bind:this={audio}
@@ -401,7 +414,7 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keyboard opens it by focus) -->
 		<div class="mini-player glass-card menu-surface" class:animate-slide-up={!grown} role="region" aria-label="Now playing" onclick={(e) => { if (!e.target.closest('button')) show(lastPointer !== 'mouse'); }}>
 			<!-- The pill's own focus stop: Tab onto it and the card opens. -->
-			<button type="button" class="mini-player-open" aria-label="Open player: {track.title}" aria-expanded={open} bind:this={opener} onfocus={focusOpen}></button>
+			<button type="button" class="mini-player-open" aria-label="Open player: {track.title}" bind:this={opener} onfocus={focusOpen}></button>
 			<div class="mini-player-art">
 				<div class="mini-player-cover">
 					{@render noteIcon()}
@@ -572,10 +585,14 @@
 	/* The card grows up out of the pill: same width, same corner curve,
 	   about 2.8 times its height. Solid, unlike the pill: three rows over
 	   the page would be hard to read. */
-	.mini-player-card {
+	/* Under .mini-player-wrap so it beats .glass-card.menu-surface (app.css)
+	   on specificity, not on stylesheet order. A set height: CornerStack and
+	   InstallPrompt sit 8px above it while it's open. */
+	.mini-player-wrap .mini-player-card {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		justify-content: space-between;
+		height: 136px;
 		padding: 10px 12px 8px;
 		border-radius: 24px;
 		background: var(--color-surface-modal);
@@ -584,7 +601,7 @@
 		animation: mini-player-grow 200ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
 	}
 	@keyframes mini-player-grow { from { transform: scaleY(0.36); opacity: 0.5; } }
-	@media (prefers-reduced-motion: reduce) { .mini-player-card { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .mini-player-wrap .mini-player-card { animation: none; } }
 	/* Over the card's Volume button: card padding 12px + row padding 8px + half a 30px button - half the pill. */
 	.mini-player-wrap.is-open .mini-player-volume { right: calc(12px + 8px + 15px - 22px); }
 	.mini-player-card-top { display: flex; align-items: center; gap: 10px; }
