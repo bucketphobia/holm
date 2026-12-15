@@ -78,7 +78,9 @@
 	const { apps: catalogApps } = buildAppsFromConfig(siteConfig?.apps);
 	const defaultAppIds = catalogApps.filter((a) => a.default !== false).map((a) => a.id);
 
-	let { open = $bindable(false), integration = null } = $props();
+	let { open = $bindable(false), integration = null, currentWallpaperId = null } = $props();
+	const rotate = siteConfig?.wallpapers?.rotate || 'daily';
+	const rotationLabel = rotate === 'daily' ? 'A new photo every day' : rotate === 'load' ? 'Changes on each visit' : `Changes every ${parseInt(rotate, 10)} ${rotate.endsWith('h') ? (parseInt(rotate, 10) === 1 ? 'hour' : 'hours') : 'minutes'}`;
 
 	let activeTab = $state('appearance');
 	let visibleSet = $state(new Set($prefs.visibleApps || defaultAppIds));
@@ -91,6 +93,7 @@
 	let enabledWidgets = $state(new Set($prefs.enabledWidgets || ['weather', 'search']));
 	const WALLPAPERS_PER_PAGE = 12;
 	const wallpaperCount = siteConfig?.wallpapers?.count || 0;
+	const rotatingWallpaper = $derived(!Number.isInteger(Number(wallpaperId)) || Number(wallpaperId) < 1 || Number(wallpaperId) > wallpaperCount);
 	const totalPages = Math.max(1, Math.ceil(wallpaperCount / WALLPAPERS_PER_PAGE));
 
 	let prevOpen = false;
@@ -416,14 +419,13 @@
 							{@render switchKnob(wallpaperEnabled && theme === 'auto')}
 						</button>
 						{#if wallpaperEnabled && theme === 'auto'}
-							<!-- On is no pick: the server's wallpaper of the day. Off keeps
-							     today's photo; picking one below turns it off too. -->
-							<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={!wallpaperId} onclick={() => selectWallpaper(wallpaperId ? null : (siteConfig?.wallpapers?.today ?? 1))}>
+							<!-- On is no pick. Off keeps the current photo. -->
+							<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={rotatingWallpaper} onclick={() => selectWallpaper(rotatingWallpaper ? (currentWallpaperId ?? siteConfig?.wallpapers?.today ?? 1) : null)}>
 								<span class="min-w-0">
-									<span class="block text-sm text-content-muted whitespace-nowrap">Daily rotation</span>
-									<span class="block text-xs text-content-dim mt-0.5">A new photo every day</span>
+									<span class="block text-sm text-content-muted whitespace-nowrap">{rotate === 'daily' ? 'Daily rotation' : 'Photo rotation'}</span>
+									<span class="block text-xs text-content-dim mt-0.5">{rotationLabel}</span>
 								</span>
-								{@render switchKnob(!wallpaperId)}
+								{@render switchKnob(rotatingWallpaper)}
 							</button>
 						{/if}
 

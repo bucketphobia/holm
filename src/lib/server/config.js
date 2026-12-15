@@ -11,7 +11,7 @@ import { substituteEnvVars } from './envVars.js';
 import { searchOnFocusError } from '../searchOnFocus.js';
 import { searchLookError } from '../searchLook.js';
 import { themeBackgroundError } from '../themeBackground.js';
-import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, msToNextDay, todayIndex } from './wallpapers.js';
+import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, rotationInfo } from './wallpapers.js';
 import { healthError, healthSource, appHealth } from './health/config.js';
 
 let _config = null;
@@ -190,16 +190,16 @@ async function loadPrivacyHtml(privacy) {
 }
 
 // The picker needs only the switch and how many there are, never the source.
-// day and nextDayIn let an open dashboard move on to the next day's wallpaper.
+// day and nextDayIn let an open dashboard move on to the next wallpaper.
 function clientWallpapers(config) {
 	const enabled = config.wallpapers?.enabled ?? false;
 	const w = config.wallpapers || {};
 	if (!enabled) return { enabled, count: 0, resized: false };
 	// builtin: the Unsplash set, whose photographer the page credits at its
-	// foot; today is the day's pick, so the page knows whose photo it shows.
+	// foot; today is the current pick, so the page knows whose photo it shows.
 	const builtin = !w.path && !w.url;
 	const count = wallpaperCount(w);
-	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, today: builtin ? todayIndex(count) : undefined, day: serverDay(), nextDayIn: msToNextDay() };
+	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, rotate: w.rotate ?? 'daily', ...rotationInfo(w.rotate, count) };
 }
 
 // Returns a client-safe subset (no secrets).

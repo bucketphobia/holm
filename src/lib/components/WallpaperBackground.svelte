@@ -8,20 +8,20 @@
 <script>
 	import { getContext } from 'svelte';
 	import { watchImage } from '$lib/imageLoad.js';
-	import { getWallpaperUrl, getWallpaperOriginalUrl } from '$lib/wallpaper.js';
+	import { getWallpaperUrl, getWallpaperOriginalUrl, rotatingWallpaperIndex, wallpaperVisitIndex } from '$lib/wallpaper.js';
 
-	let { wallpaperId = null } = $props();
+	let { wallpaperId = null, currentId = $bindable(null) } = $props();
 	const config = getContext('config')?.wallpapers;
-	// The server's day, moved on at its midnight while the page stays open, so
-	// the wallpaper of the day changes without a reload. Counted from the wall
-	// clock, since timers stall while a laptop sleeps.
+	// Move on at each server boundary. Count from the wall clock, since timers
+	// stall while a laptop sleeps.
 	let day = $state(config?.day);
 	$effect(() => {
-		if (config?.day == null || !config.nextDayIn) return;
+		if (config?.day == null || !config.nextDayIn || config.rotate === 'load') return;
 		const tick = () => {
 			const past = Date.now() - pageLoadedAt - config.nextDayIn;
-			day = config.day + (past >= 0 ? 1 + Math.floor(past / 86400000) : 0);
+			day = config.day + (past >= 0 ? 1 + Math.floor(past / (config.periodMs || 86400000)) : 0);
 		};
+		tick();
 		const timer = setInterval(tick, 60000);
 		document.addEventListener('visibilitychange', tick);
 		return () => {
@@ -30,9 +30,16 @@
 		};
 	});
 	const wallpapers = $derived(config && { ...config, day });
+	let visitId = $state(null);
+	$effect(() => {
+		if (config?.rotate === 'load') visitId = wallpaperVisitIndex(config.count);
+	});
+	const pickedId = $derived(Number.isInteger(Number(wallpaperId)) && Number(wallpaperId) >= 1 && Number(wallpaperId) <= config?.count ? wallpaperId : null);
+	const shownId = $derived(pickedId || (config?.rotate === 'load' ? visitId : null));
+	$effect(() => { currentId = shownId || rotatingWallpaperIndex(config, day); });
 	let loaded = $state(false);
 	let failed = $state(false);
-	let imgSrc = $derived(getWallpaperUrl(wallpaperId, wallpapers));
+	let imgSrc = $derived(getWallpaperUrl(shownId, wallpapers));
 	// The original, swapped in over the 1920px image once it has loaded, on a
 	// screen with more pixels than that. Without a resizer the first image
 	// already is the original.
@@ -57,7 +64,7 @@
 		if (!loaded || !img || !wallpapers?.resized) return;
 		if (screen.width * devicePixelRatio <= 1920) return;
 		const shown = img.naturalWidth;
-		const src = getWallpaperOriginalUrl(wallpaperId, wallpapers);
+		const src = getWallpaperOriginalUrl(shownId, wallpapers);
 		const pre = new Image();
 		pre.onload = () => { if (pre.naturalWidth > shown) fullSrc = src; };
 		pre.src = src;

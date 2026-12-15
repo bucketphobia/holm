@@ -417,6 +417,7 @@ integrations:
 # ── Wallpapers ──────────────────────────────────────────────
 wallpapers:
   enabled: true                               # 375 Unsplash photos, fetched through Holm
+  # rotate: 6h                                # daily (default), load, or 15m to 24h; intervals use UTC
   # path: /wallpapers                         # or your own: a mounted folder of jpg/png/webp/avif
   # url: "https://images.example.com/{id}.jpg" # or a URL pattern, with count (and pad, start)
   # count: 120

@@ -51,11 +51,22 @@ const isHttpUrl = (v) => {
 const isWhole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const show = (v) => JSON.stringify(v);
 
+export function rotationPeriod(rotate) {
+	if (typeof rotate !== 'string') return null;
+	const match = /^(\d+)([mh])$/.exec(rotate);
+	if (!match) return null;
+	const ms = Number(match[1]) * (match[2] === 'h' ? 3600000 : 60000);
+	return ms >= 900000 && ms <= 86400000 ? ms : null;
+}
+
 // Why a config's wallpapers: block can't be used, or null when it can.
 export function wallpapersError(w) {
 	if (w === undefined || w === null) return null;
 	if (typeof w !== 'object' || Array.isArray(w)) return 'wallpapers must be a mapping';
 	const { path, url, count, pad, start, resize } = w;
+	if (w.rotate !== undefined && w.rotate !== 'daily' && w.rotate !== 'load' && !rotationPeriod(w.rotate)) {
+		return `wallpapers.rotate must be daily, load, or a duration from 15m to 24h such as 6h, not ${show(w.rotate)}`;
+	}
 	if (path !== undefined && url !== undefined) return 'wallpapers takes path or url, not both';
 	if (path !== undefined) {
 		if (typeof path !== 'string' || !isAbsolute(path)) return `wallpapers.path must be an absolute folder path, not ${show(path)}`;
@@ -162,10 +173,17 @@ export function msToNextDay(now = new Date()) {
 	return next.getTime() - now.getTime();
 }
 
+export function rotationInfo(rotate, count, now = new Date()) {
+	const periodMs = rotationPeriod(rotate);
+	if (!periodMs) return { day: serverDay(now), nextDayIn: msToNextDay(now), periodMs: 86400000, today: todayIndex(count, now) };
+	const day = Math.floor(now.getTime() / periodMs);
+	return { day, nextDayIn: periodMs - (now.getTime() % periodMs), periodMs, today: count ? (day % count) + 1 : 0 };
+}
+
 // "today" or a number from the request, as an index from 1 to the count,
 // else null. Only plain digits count.
-export function parseIndex(id, count, now) {
-	if (id === 'today') return todayIndex(count, now) || null;
+export function parseIndex(id, count, now, rotate) {
+	if (id === 'today') return rotationInfo(rotate, count, now).today || null;
 	if (!/^\d{1,9}$/.test(id)) return null;
 	const n = Number(id);
 	return n >= 1 && n <= count ? n : null;
@@ -268,13 +286,15 @@ const SIZES = { full: FULL_WIDTH, thumb: THUMB_WIDTH, original: null };
 export async function wallpaperResponse(w = {}, id, size, { signedIn, fetchFn } = {}) {
 	const isPublic = id === 'today' && size === 'full';
 	if (!isPublic && !signedIn) return new Response('Unauthorized', { status: 401 });
-	const n = parseIndex(id, wallpaperCount(w));
+	const now = new Date();
+	const n = parseIndex(id, wallpaperCount(w), now, w.rotate);
 	const image = n && (await loadWallpaper(w, n, SIZES[size], fetchFn));
 	if (!image) return new Response('Not found', { status: 404 });
-	// "today" changes at midnight, at every size, so it is kept an hour.
+	// Keep "today" for at most an hour and never past an interval boundary.
 	// Numbered URLs carry wallpaperVersion, so they can be kept a week.
 	// Signed-in images stay out of shared caches.
-	const cache = isPublic ? 'public, max-age=3600' : id === 'today' ? 'private, max-age=3600' : 'private, max-age=604800, stale-while-revalidate=86400';
+	const maxAge = rotationPeriod(w.rotate) ? Math.max(0, Math.min(3600, Math.floor((rotationInfo(w.rotate, 0, now).nextDayIn - (Date.now() - now.getTime())) / 1000))) : 3600;
+	const cache = isPublic ? `public, max-age=${maxAge}` : id === 'today' ? `private, max-age=${maxAge}` : 'private, max-age=604800, stale-while-revalidate=86400';
 	return new Response(image.body, {
 		headers: { 'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cache }
 	});

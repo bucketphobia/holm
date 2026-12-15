@@ -51,6 +51,7 @@
 	// The built-in set credits each photo's photographer. The list loads on
 	// its own, only for that set, so it stays out of the page's first bundle.
 	let wallpaperSet = $state(null);
+	let currentWallpaperId = $state(null);
 	if (browser && siteConfig?.wallpapers?.builtin) {
 		import('$lib/wallpaperSet.js').then((m) => (wallpaperSet = m.WALLPAPERS));
 	}
@@ -122,7 +123,7 @@
 	const viewPrefs = $derived(browser ? $prefs : data.prefs || {});
 	const theme = $derived(viewPrefs.theme || 'auto');
 	const wallpaperShown = $derived(wallpapersEnabled && theme === 'auto' && viewPrefs.wallpaperEnabled !== false);
-	const wallpaperCredit = $derived(creditFor(wallpaperSet, viewPrefs.wallpaperId, siteConfig?.wallpapers));
+	const wallpaperCredit = $derived(creditFor(wallpaperSet, currentWallpaperId, siteConfig?.wallpapers));
 	$effect(() => {
 		if (!browser) return;
 		document.body.classList.remove('theme-light', 'theme-dark');
@@ -212,7 +213,7 @@
 	{/if}
 	<!-- Dashboard -->
 	{#if wallpaperShown}
-		<WallpaperBackground wallpaperId={viewPrefs.wallpaperId || null} />
+		<WallpaperBackground wallpaperId={viewPrefs.wallpaperId || null} bind:currentId={currentWallpaperId} />
 	{/if}
 <DynamicFavicon />
 	<!-- Full width, so the corner row and the footer sit on the screen's
@@ -254,7 +255,7 @@
 		<PrivacyTerms bind:open={privacyOpen} standalone />
 	{/if}
 	{#if customizationEnabled}
-		<ManageApps bind:open={manageAppsOpen} integration={manageAppsIntegration} />
+		<ManageApps bind:open={manageAppsOpen} integration={manageAppsIntegration} {currentWallpaperId} />
 	{/if}
 	<InstallPrompt devMode={data.devMode} ready={onboarded && !passwordGate} />
 	<CornerStack>

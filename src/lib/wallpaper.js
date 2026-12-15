@@ -8,6 +8,21 @@
 
 const inRange = (id, count) => Number.isInteger(Number(id)) && id >= 1 && (!count || id <= count);
 
+let visitIndex;
+export function wallpaperVisitIndex(count) {
+	if (!count) return null;
+	if (visitIndex == null) visitIndex = Math.floor(Math.random() * count) + 1;
+	return visitIndex;
+}
+
+export function rotatingWallpaperIndex(w, day = w?.day) {
+	if (!w?.count || day == null) return null;
+	if (w.rotate && w.rotate !== 'daily' && w.rotate !== 'load') return (day % w.count) + 1;
+	const date = new Date(day * 86400000);
+	const firstDay = Date.UTC(date.getUTCFullYear(), 0, 1) / 86400000;
+	return ((day - firstDay + 1) % w.count) + 1;
+}
+
 function wallpaperPath(wallpaperId, { count, v, day } = {}, suffix = '') {
 	const picked = inRange(wallpaperId, count);
 	const path = picked ? `/api/wallpaper/${String(wallpaperId).padStart(4, '0')}${suffix}` : `/api/wallpaper/today${suffix}`;

@@ -21,11 +21,13 @@ import {
 	serverDay,
 	msToNextDay,
 	todayIndex,
+	rotationInfo,
+	rotationPeriod,
 	FULL_WIDTH,
 	THUMB_WIDTH,
 	MAX_BYTES
 } from '../src/lib/server/wallpapers.js';
-import { getWallpaperUrl, getWallpaperOriginalUrl, getWallpaperThumbUrl } from '../src/lib/wallpaper.js';
+import { getWallpaperUrl, getWallpaperOriginalUrl, getWallpaperThumbUrl, rotatingWallpaperIndex, wallpaperVisitIndex } from '../src/lib/wallpaper.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
@@ -50,6 +52,90 @@ function fakeFetch(answers) {
 }
 const image = (type = 'image/jpeg', body = JPEG, headers = {}) => () =>
 	new Response(body, { headers: { 'Content-Type': type, ...headers } });
+
+test('rotation accepts daily, load and whole durations from 15 minutes to 24 hours', () => {
+	for (const rotate of [undefined, 'daily', 'load', '15m', '30m', '1h', '6h', '24h', '1440m']) {
+		assert.equal(wallpapersError({ rotate }), null, String(rotate));
+	}
+	for (const rotate of [null, 60, '', '5m', '14m', '0h', '25h', '1441m', '1.5h', '-1h', '6H', ' 6h']) {
+		assert.match(wallpapersError({ rotate }), /^wallpapers\.rotate must be daily, load, or a duration from 15m to 24h/, String(rotate));
+	}
+	assert.match(wallpapersError({ rotate: '5m' }), /not "5m"/);
+});
+
+test('interval rotation uses epoch periods and a boundary countdown', () => {
+	const start = Date.UTC(2026, 0, 1, 6);
+	const first = rotationInfo('6h', 100, new Date(start));
+	const later = rotationInfo('6h', 100, new Date(start + 60000));
+	const next = rotationInfo('6h', 100, new Date(start + 21600000));
+	assert.equal(rotationPeriod('6h'), 21600000);
+	assert.equal(first.day, Math.floor(start / 21600000));
+	assert.equal(first.today, first.day % 100 + 1);
+	assert.equal(first.today, later.today);
+	assert.equal(later.nextDayIn, 21600000 - 60000);
+	assert.equal(next.day, first.day + 1);
+	assert.equal(next.today, first.today % 100 + 1);
+	assert.equal(parseIndex('today', 100, new Date(start), '6h'), first.today);
+	assert.equal(rotatingWallpaperIndex({ count: 100, rotate: '6h' }, next.day), next.today);
+});
+
+test('interval rotation advances one period across a daylight-saving change', () => {
+	const tz = process.env.TZ;
+	process.env.TZ = 'Europe/London';
+	try {
+		const before = rotationInfo('1h', 10000, new Date('2026-03-29T00:30:00Z'));
+		const after = rotationInfo('1h', 10000, new Date('2026-03-29T01:30:00Z'));
+		assert.equal(after.day, before.day + 1);
+		assert.equal(after.today, before.today % 10000 + 1);
+	} finally {
+		if (tz === undefined) delete process.env.TZ;
+		else process.env.TZ = tz;
+	}
+});
+
+test('daily rotation keeps the old local day, including at the new year', () => {
+	for (const now of [new Date(2026, 11, 31, 23, 59), new Date(2027, 0, 1, 0, 1)]) {
+		for (const rotate of [undefined, 'daily', 'load']) {
+			const info = rotationInfo(rotate, 375, now);
+			assert.equal(info.today, todayIndex(375, now));
+			assert.equal(info.day, serverDay(now));
+			assert.equal(info.nextDayIn, msToNextDay(now));
+			assert.equal(rotatingWallpaperIndex({ count: 375, rotate }, info.day), info.today);
+		}
+	}
+});
+
+test('load keeps the public today route on the daily pick', async () => {
+	const count = 100;
+	const expected = todayIndex(count);
+	const url = `https://img.example/${expected}.jpg`;
+	const fetch = fakeFetch({ [url]: image() });
+	const response = await wallpaperResponse({ url: 'https://img.example/{id}.jpg', count, rotate: 'load' }, 'today', 'full', { signedIn: false, fetchFn: fetch });
+	assert.equal(response.status, 200);
+	assert.deepEqual(fetch.calls, [url]);
+	assert.equal(response.headers.get('Cache-Control'), 'public, max-age=3600');
+});
+
+test('interval today responses expire by the next boundary', async () => {
+	const count = 1;
+	const url = 'https://img.example/1.jpg';
+	const response = await wallpaperResponse({ url: 'https://img.example/{id}.jpg', count, rotate: '15m' }, 'today', 'full', { signedIn: false, fetchFn: fakeFetch({ [url]: image() }) });
+	assert.equal(response.status, 200);
+	const maxAge = Number(response.headers.get('Cache-Control').match(/^public, max-age=(\d+)$/)[1]);
+	assert.ok(maxAge >= 0 && maxAge <= 900);
+});
+
+test('load picks one browser index for the page', () => {
+	const random = Math.random;
+	try {
+		Math.random = () => 0.4;
+		assert.equal(wallpaperVisitIndex(10), 5);
+		Math.random = () => 0.9;
+		assert.equal(wallpaperVisitIndex(10), 5);
+	} finally {
+		Math.random = random;
+	}
+});
 
 test('with no path, url or resize, the source is the built-in set through wsrv.nl, as before', () => {
 	for (const w of [undefined, {}, { enabled: true }]) assert.equal(wallpapersError(w), null);
