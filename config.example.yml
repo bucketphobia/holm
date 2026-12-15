@@ -425,6 +425,11 @@ wallpapers:
   # resize: none                               # originals
   # resize: "http://imgproxy:8080/insecure/rs:fit:{width}/plain/local:///{file}@webp"  # imgproxy sidecar for a folder; more in docs/configuration.md
 
+# ── Daily quote ─────────────────────────────────────────────
+# quotes:
+#   enabled: true                             # one built-in quote a day, the same for everyone
+#   position: top                             # top (under the clock) or bottom; users can change it or turn it off
+
 # ── Weather Widget ──────────────────────────────────────────
 weather:
   enabled: true                               # Users set their location from the weather pill

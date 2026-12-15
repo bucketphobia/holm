@@ -7,11 +7,12 @@
 	import { prefs } from '$lib/stores/prefs.js';
 	import { clockParts, TIME_FORMATS, DEFAULT_TIME_FORMAT } from '$lib/units.js';
 	import UnitPicker from './UnitPicker.svelte';
+	import DailyQuote from './DailyQuote.svelte';
 	import { getGreeting } from '$lib/greetings.js';
 	// lat/lon are the user's chosen location (device or a searched place);
 	// without one, the weather pill offers to set it. placeName is set for a
 	// searched place, which needs no reverse lookup.
-	let { lat, lon, placeName = '', locationSource = null, showWeather = true, actions = null } = $props();
+	let { lat, lon, placeName = '', locationSource = null, showWeather = true, showQuote = false, actions = null } = $props();
 
 	let weatherData = $state(null);
 	let weatherLoaded = $state(false);
@@ -123,6 +124,9 @@
 	</div>
 	{#if $prefs.greeting !== false}
 		<p class="mt-4 text-sm md:text-base font-medium text-content">{getGreeting($prefs.name, weatherData?.code, weatherData?.temp)}</p>
+	{/if}
+	{#if showQuote}
+		<div class="mt-2"><DailyQuote /></div>
 	{/if}
 </div>
 

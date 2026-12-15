@@ -344,7 +344,7 @@ function wallClock(zone, t) {
 	return { y: get('year'), mo: get('month'), d: get('day'), h: get('hour'), mi: get('minute'), s: get('second') };
 }
 
-function offsetMinutes(zone, t) {
+export function offsetMinutes(zone, t) {
 	const w = wallClock(zone, t);
 	return Math.round((Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s) - Math.floor(t / 1000) * 1000) / 60000);
 }

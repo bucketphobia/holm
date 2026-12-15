@@ -20,6 +20,7 @@ import { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { fetchHeadersWithin } from './fetchHeaders.js';
 import { WALLPAPERS } from '../wallpaperSet.js';
+import { offsetMinutes } from '../launcher/instant.js';
 
 export const BUILTIN_COUNT = WALLPAPERS.length;
 // Unsplash's originals run to tens of megabytes, so the original is asked
@@ -149,17 +150,26 @@ export function todayIndex(count, now = new Date()) {
 	return (dayOfYear % count) + 1;
 }
 
-// The server's day as a count of days, which ticks over at its midnight,
-// and the milliseconds until it next does. The dashboard puts the day in
-// "today" URLs, so a new day is never answered from the cache.
+// The server's day as a count of days, which ticks over at its midnight.
+// The dashboard puts the day in "today" URLs, so a new day is never answered
+// from the cache.
 export function serverDay(now = new Date()) {
 	return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
 }
 
-export function msToNextDay(now = new Date()) {
-	const next = new Date(now);
-	next.setHours(24, 0, 0, 0);
-	return next.getTime() - now.getTime();
+// What the browser needs to count the day as serverDay() does: the zone's name,
+// if that zone is at the offset Node really uses, else that offset in minutes
+// east of UTC. A POSIX TZ such as UTC-3 has no name or a misleading one; it
+// has no summer time, so the offset holds.
+export function serverTimeZone(now = new Date()) {
+	const offset = 0 - now.getTimezoneOffset();
+	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	try {
+		if (zone && offsetMinutes(zone, now.getTime()) === offset) return zone;
+	} catch {
+		// Intl refuses some names it reports itself, such as Etc/Unknown.
+	}
+	return offset;
 }
 
 // "today" or a number from the request, as an index from 1 to the count,

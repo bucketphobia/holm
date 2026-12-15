@@ -11,8 +11,9 @@ import { substituteEnvVars } from './envVars.js';
 import { searchOnFocusError } from '../searchOnFocus.js';
 import { searchLookError } from '../searchLook.js';
 import { themeBackgroundError } from '../themeBackground.js';
-import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, msToNextDay, todayIndex } from './wallpapers.js';
+import { wallpapersError, wallpaperCount, wallpaperVersion, hasResizer, serverDay, serverTimeZone, todayIndex } from './wallpapers.js';
 import { healthError, healthSource, appHealth } from './health/config.js';
+import { quotesError, clientQuotes } from './quotes.js';
 
 let _config = null;
 
@@ -51,7 +52,7 @@ function loadConfig() {
 		throw new Error(`${configPath} must be a YAML mapping of settings`);
 	}
 	const config = substituteEnvVars(parsed);
-	const invalid = searchOnFocusError(config.search) || searchLookError(config.search) || themeBackgroundError(config.branding) || wallpapersError(config.wallpapers) || healthError(config, flatApps(config.apps)) || groupsError(config, flatApps(config.apps));
+	const invalid = searchOnFocusError(config.search) || searchLookError(config.search) || themeBackgroundError(config.branding) || wallpapersError(config.wallpapers) || quotesError(config.quotes) || healthError(config, flatApps(config.apps)) || groupsError(config, flatApps(config.apps));
 	if (invalid) throw new Error(`Invalid setting in ${configPath}: ${invalid}`);
 	_config = config;
 	return _config;
@@ -190,7 +191,7 @@ async function loadPrivacyHtml(privacy) {
 }
 
 // The picker needs only the switch and how many there are, never the source.
-// day and nextDayIn let an open dashboard move on to the next day's wallpaper.
+// day, now and timeZone let an open dashboard move on to the next day's wallpaper.
 function clientWallpapers(config) {
 	const enabled = config.wallpapers?.enabled ?? false;
 	const w = config.wallpapers || {};
@@ -199,7 +200,7 @@ function clientWallpapers(config) {
 	// foot; today is the day's pick, so the page knows whose photo it shows.
 	const builtin = !w.path && !w.url;
 	const count = wallpaperCount(w);
-	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, today: builtin ? todayIndex(count) : undefined, day: serverDay(), nextDayIn: msToNextDay() };
+	return { enabled, count, v: wallpaperVersion(w), resized: hasResizer(w), builtin, today: builtin ? todayIndex(count) : undefined, day: serverDay(), now: Date.now(), timeZone: serverTimeZone() };
 }
 
 // Returns a client-safe subset (no secrets).
@@ -234,6 +235,7 @@ export async function getClientConfig({ authenticated = true, user = null } = {}
 		customization: { enabled: config.customization?.enabled ?? false },
 		search: getSearchConfig(),
 		wallpapers: clientWallpapers(config),
+		quotes: clientQuotes(config.quotes),
 		weather: { enabled: config.weather?.enabled ?? false },
 		onboarding: getOnboardingConfig(user),
 		privacy: { ...privacy, html: await loadPrivacyHtml(privacy) },

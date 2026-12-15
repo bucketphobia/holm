@@ -2,7 +2,7 @@
 
 Everything is in a single `config.yml`, found at `CONFIG_PATH` (default `config.yml` in the working directory; `/app/config.yml` in the image). [`config.minimal.yml`](../config.minimal.yml) is the smallest working config, [`config.example.yml`](../config.example.yml) is an annotated example of everything, [`config.demo.yml`](../config.demo.yml) runs the demo with no sign-in, and the [reference table](#reference) below lists every key.
 
-**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` value, a `groups` that isn't a list of names or one name) makes every request fail with the reason in the log until it's fixed.
+**Reloading.** Holm watches the file and rereads it on the next request after a save: apps, branding, search, integrations, onboarding and the rest take effect without a restart. These are read once and need a restart: `auth.oidc` (the provider is discovered once), `database`, the encryption key, and `integrations_dir` (its files are loaded once). A save that breaks the file (bad YAML, an unset `${VAR}`, an unknown `search.on_focus`, `search.transparency` or `search.hints`, a bad `wallpapers` or `quotes` value, a `groups` that isn't a list of names or one name) makes every request fail with the reason in the log until it's fixed.
 
 **Failing closed.** Holm refuses to start, and logs why, when the config is missing or unreadable, isn't valid YAML, names an unset or empty `${VAR}`, when `HOLM_SECRET_KEY` is malformed, or when the data directory isn't writable. That directory holds the database and, without `HOLM_SECRET_KEY`, the key file, so it must be writable even with `database.enabled: false` unless you set `HOLM_SECRET_KEY`. It never falls back to defaults with sign-in off.
 
@@ -396,6 +396,16 @@ To resize a `url` set with a weserv sidecar instead, add `image: ghcr.io/weserv/
 
 Holm checks `wallpapers` when it loads the config, like `search.on_focus`. Any of these makes every request fail, with the reason in the log, until it's fixed: both `path` and `url`; a relative `path`, or one that isn't a readable folder; a `url` without `{id}`, not http(s), or not ending in an image extension; `count` missing or not a whole number from 1 to 100000 with `url`; `count` with `path`; `pad` or `start` without `url`; `pad` outside 0–8; a negative `start`; a `resize` that isn't `none`, `wsrv` or an http(s) URL with `{width}` and `{url}` (or `{file}` with `path`); and `resize: wsrv` with `path`.
 
+### Daily quote
+
+```yaml
+quotes:
+  enabled: true                # off by default
+  position: top                # top: under the clock; bottom: above the page's foot
+```
+
+One quote a day, the same for everyone, from a built-in English list of 366 ([Meelio's](https://github.com/zainzafar90/meelio), MIT). It's bundled with Holm, so nothing is fetched from outside. Each user can turn it off or move it under Configure → Appearance → Daily quote; `position` is what they see until they do. Like other preferences, that choice needs `customization.enabled`: without it there is no Configure, so `position` applies to everyone (a choice saved while it was on still counts). With `enabled` off there is no quote and no setting. The day is the server's: the quote changes at the server's midnight, and an open dashboard moves to the new one on its own.
+
 ## Integration credentials
 
 Users connect integrations with their own credentials, encrypted at rest with AES-256-GCM. Set `HOLM_SECRET_KEY` (32 bytes, hex or base64: `openssl rand -hex 32`) in production. Without it, Holm generates `.integrations-key` in the same directory as the database, so anyone with a copy of the data directory also has the key. The same key signs sessions, so changing it signs everyone out.
@@ -459,6 +469,8 @@ Every key Holm reads. "Reload" means a save takes effect without a restart.
 | `wallpapers.url` | URL with `{id}` | none | yes | An http(s) image URL pattern; needs `count`. Not with `path` |
 | `wallpapers.count` / `pad` / `start` | whole numbers | none / `0` / `1` | yes | With `url`: how many images, `{id}`'s zero-padding (0–8), and the first `{id}` |
 | `wallpapers.resize` | URL template \| `wsrv` \| `none` | `wsrv` for the built-in set, else `none` | yes | A resizer with `{width}` and `{url}` (or `{file}` with `path`); `wsrv` is the public wsrv.nl, `url` only. Holm serves the original when it fails |
+| `quotes.enabled` | bool | `false` | yes | One built-in quote a day on the dashboard. See [Daily quote](#daily-quote) |
+| `quotes.position` | `top` \| `bottom` | `top` | yes | Under the clock or above the page's foot; with `customization` on, each user can change theirs or turn it off |
 | `weather.enabled` | bool | `false` | yes | Users set their own location |
 | `onboarding.enabled` / `welcome_text` / `services` / `slides` | | off | yes | Needs `auth.enabled: true`. See [Onboarding](#onboarding) |
 | `onboarding.groups` / `privacy.groups` / `changelog.groups` | list or name | everyone | yes | Only these OIDC groups see it. See [Groups](#groups-for-onboarding-privacy-and-whats-new) |

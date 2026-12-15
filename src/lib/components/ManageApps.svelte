@@ -2,6 +2,7 @@
 	import { dialog } from '$lib/actions/dialog.js';
 	import { portal } from '$lib/actions/portal.js';
 	import { getContext } from 'svelte';
+	import { quotePositionFor } from '$lib/quotePosition.js';
 	import { prefs } from '$lib/stores/prefs.js';
 	import { buildAppsFromConfig, resolveIcon } from '$lib/apps.js';
 	import IntegrationsPanel from '$lib/components/IntegrationsPanel.svelte';
@@ -230,7 +231,7 @@
 
 	// Reset is appearance-only: bookmarks (customApps) and the tile layout are
 	// left alone. The button offers Undo for a few seconds afterwards.
-	const RESET_KEYS = ['visibleApps', 'iconStyle', 'theme', 'glass', 'wallpaperEnabled', 'wallpaperId', 'wallpaperCredit', 'openInNewTab', 'layoutPosition'];
+	const RESET_KEYS = ['visibleApps', 'iconStyle', 'theme', 'glass', 'wallpaperEnabled', 'wallpaperId', 'wallpaperCredit', 'openInNewTab', 'layoutPosition', 'quotePosition'];
 	let resetUndo = $state(null);
 	let resetUndoTimer;
 
@@ -238,7 +239,7 @@
 		resetUndo = Object.fromEntries(RESET_KEYS.map((k) => [k, $prefs[k]]));
 		clearTimeout(resetUndoTimer);
 		resetUndoTimer = setTimeout(() => (resetUndo = null), 8000);
-		prefs.update(p => ({ ...p, visibleApps: null, iconStyle: 'colored', theme: 'auto', glass: 'frosted', wallpaperEnabled: true, wallpaperId: null, wallpaperCredit: true, openInNewTab: true, layoutPosition: 'top' }));
+		prefs.update(p => ({ ...p, visibleApps: null, iconStyle: 'colored', theme: 'auto', glass: 'frosted', wallpaperEnabled: true, wallpaperId: null, wallpaperCredit: true, openInNewTab: true, layoutPosition: 'top', quotePosition: null }));
 		loadFromPrefs();
 	}
 
@@ -270,6 +271,12 @@
 		{ id: 'top', label: 'Top', icon: 'M2.5 2.5h11v11h-11zM5 5.5h6' },
 		{ id: 'center', label: 'Center', icon: 'M2.5 2.5h11v11h-11zM5 8h6' },
 		{ id: 'bottom', label: 'Bottom', icon: 'M2.5 2.5h11v11h-11zM5 10.5h6' }
+	];
+
+	const quotePositions = [
+		{ id: 'off', label: 'Off' },
+		{ id: 'top', label: 'Top' },
+		{ id: 'bottom', label: 'Bottom' }
 	];
 
 	// The title over each tab's page; Profile and About lead with their own
@@ -400,6 +407,9 @@
 				<div class="widget-card">
 					<!-- Where the clock, search and apps sit between the corners. -->
 					<div class="widget-setting flush"><UnitPicker key="layoutPosition" label="Page position" hint="Where the clock and apps sit" options={layoutPositions} fallback="top" inline /></div>
+					{#if siteConfig?.quotes?.enabled}
+						<div class="widget-setting flush"><UnitPicker key="quotePosition" label="Daily quote" options={quotePositions} value={quotePositionFor($prefs.quotePosition, siteConfig.quotes.position)} inline /></div>
+					{/if}
 					<button class="widget-setting flush setting-switch-row" role="switch" aria-checked={openInNewTab} onclick={toggleOpenInNewTab}>
 						<span class="text-sm text-content-muted whitespace-nowrap">Open apps in new tab</span>
 						{@render switchKnob(openInNewTab)}

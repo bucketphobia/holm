@@ -1,5 +1,6 @@
 <script>
 	import { prefs } from '$lib/stores/prefs.js';
+	import { quotePositionFor } from '$lib/quotePosition.js';
 	import Header from '$lib/components/Header.svelte';
 	import WidgetGrid from '$lib/components/WidgetGrid.svelte';
 
@@ -13,6 +14,7 @@
 	import CornerStack from '$lib/components/CornerStack.svelte';
 	import Changelog from '$lib/components/Changelog.svelte';
 	import WallpaperBackground from '$lib/components/WallpaperBackground.svelte';
+	import DailyQuote from '$lib/components/DailyQuote.svelte';
 
 	import DynamicFavicon from '$lib/components/DynamicFavicon.svelte';
 	import InlineTip from '$lib/components/InlineTip.svelte';
@@ -123,6 +125,8 @@
 	const theme = $derived(viewPrefs.theme || 'auto');
 	const wallpaperShown = $derived(wallpapersEnabled && theme === 'auto' && viewPrefs.wallpaperEnabled !== false);
 	const wallpaperCredit = $derived(creditFor(wallpaperSet, viewPrefs.wallpaperId, siteConfig?.wallpapers));
+	// Off when config.yml's quotes: is; else the user's pick, else the admin's.
+	const quotePosition = $derived(siteConfig?.quotes?.enabled ? quotePositionFor(viewPrefs.quotePosition, siteConfig.quotes.position) : 'off');
 	$effect(() => {
 		if (!browser) return;
 		document.body.classList.remove('theme-light', 'theme-dark');
@@ -219,7 +223,7 @@
 	     corners at one inset. The clock sits at the top (from the header),
 	     with the search bar and the apps under it (from the launcher). -->
 	<div class="w-full min-h-dvh flex flex-col px-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] {viewPrefs.iconStyle === 'grayed' ? 'grayed-widgets' : ''} {wallpaperShown ? 'wallpaper-active' : ''} position-{viewPrefs.layoutPosition || 'top'}">
-		<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled}>
+		<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled} showQuote={quotePosition === 'top'}>
 			{#snippet actions()}
 				<SettingsButton bind:open={menuOpen} onmanageapps={customizationEnabled ? () => openConfigure() : null} showAuth={authEnabled} />
 			{/snippet}
@@ -239,6 +243,13 @@
 			</div>
 		{/if}
 		<div class="page-end-space flex-1"></div>
+		{#if quotePosition === 'bottom'}
+			<!-- In the page's flow above the footer, so it never covers the
+			     search bar, the apps or the photo's credit. -->
+			<div class="quote-bottom flex justify-center pt-6">
+				<DailyQuote />
+			</div>
+		{/if}
 		{#if footerEnabled || customizationEnabled || (wallpaperShown && wallpaperCredit)}
 			<div class="opacity-0 animate-fade-in [animation-fill-mode:both] [animation-delay:300ms]">
 				<Footer

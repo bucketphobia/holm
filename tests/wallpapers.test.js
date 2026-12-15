@@ -19,7 +19,6 @@ import {
 	wallpaperVersion,
 	hasResizer,
 	serverDay,
-	msToNextDay,
 	todayIndex,
 	FULL_WIDTH,
 	THUMB_WIDTH,
@@ -234,12 +233,11 @@ test('signed in, today at every size is kept an hour, since it changes at midnig
 	}
 });
 
-test('serverDay ticks over at local midnight, msToNextDay counts down to it', () => {
+test('serverDay ticks over at local midnight', () => {
 	const evening = new Date(2026, 11, 2, 23, 59, 0);
 	const morning = new Date(2026, 11, 3, 0, 1, 0);
 	assert.equal(serverDay(morning), serverDay(evening) + 1);
 	assert.equal(serverDay(new Date(2026, 11, 3, 23, 0, 0)), serverDay(morning));
-	assert.equal(msToNextDay(evening), 60000);
 });
 
 test('in summer time, the pick of the day changes at the same midnight as serverDay', () => {

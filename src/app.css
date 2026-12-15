@@ -866,11 +866,13 @@ body.search-active .dashboard-wallpaper {
    readable, which fights the modal-palette feel. Hide it fully while
    the search is active. */
 body.search-active .dashboard-footer,
+body.search-active .quote-bottom,
 body.search-active .install-prompt {
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity 180ms ease-out;
 }
+.quote-bottom,
 .install-prompt {
 	transition: opacity 180ms ease-out;
 }
