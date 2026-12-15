@@ -25,7 +25,8 @@ import {
 	THUMB_WIDTH,
 	MAX_BYTES
 } from '../src/lib/server/wallpapers.js';
-import { getWallpaperUrl, getWallpaperOriginalUrl, getWallpaperThumbUrl } from '../src/lib/wallpaper.js';
+import { getWallpaperUrl, getWallpaperOriginalUrl, getWallpaperThumbUrl, creditFor } from '../src/lib/wallpaper.js';
+import { WALLPAPERS } from '../src/lib/wallpaperSet.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
@@ -302,4 +303,28 @@ test('the version changes with the source and with a folder\'s files', () => {
 	assert.notEqual(wallpaperVersion({ url: 'https://x/{id}.jpg', count: 2 }), wallpaperVersion({ url: 'https://x/{id}.jpg', count: 3 }));
 	assert.notEqual(wallpaperVersion({}), wallpaperVersion({ resize: 'none' }));
 	assert.match(wallpaperVersion({}), /^[\w-]{10}$/);
+});
+
+test('every built-in row has 4 columns, the location a non-empty string or null', () => {
+	for (const [i, row] of WALLPAPERS.entries()) {
+		assert.equal(row.length, 4, `row ${i + 1}`);
+		const location = row[3];
+		assert.ok(location === null || (typeof location === 'string' && location.trim()), `row ${i + 1}: ${location}`);
+	}
+});
+
+test('the credit and the location come from the same row', () => {
+	const set = [
+		['photo-a', 'Ann', 'slug-a', 'Aarhus, Denmark'],
+		['photo-b', 'Ben', null, null]
+	];
+	const ann = { text: 'Photo by Ann on Unsplash', href: 'https://unsplash.com/photos/slug-a', location: 'Aarhus, Denmark' };
+	const ben = { text: 'Photo by Ben on Unsplash', href: 'https://unsplash.com', location: null };
+	assert.deepEqual(creditFor(set, 1, { today: 2 }), ann);
+	assert.deepEqual(creditFor(set, '2', { today: 1 }), ben);
+	// No pick, or one past the set: the wallpaper of the day.
+	assert.deepEqual(creditFor(set, null, { today: 1 }), ann);
+	assert.deepEqual(creditFor(set, 9, { today: 2 }), ben);
+	// Not the built-in set, or its list not loaded yet.
+	assert.equal(creditFor(null, 1, { today: 1 }), null);
 });

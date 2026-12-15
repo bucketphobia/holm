@@ -1,4 +1,5 @@
 <script>
+	import { creditFor } from '$lib/wallpaper.js';
 	import { prefs } from '$lib/stores/prefs.js';
 	import Header from '$lib/components/Header.svelte';
 	import WidgetGrid from '$lib/components/WidgetGrid.svelte';
@@ -53,14 +54,6 @@
 	let wallpaperSet = $state(null);
 	if (browser && siteConfig?.wallpapers?.builtin) {
 		import('$lib/wallpaperSet.js').then((m) => (wallpaperSet = m.WALLPAPERS));
-	}
-	function creditFor(set, wallpaperId, w) {
-		if (!set) return null;
-		const id = Number(wallpaperId);
-		const photo = set[(Number.isInteger(id) && id >= 1 && id <= set.length ? id : w?.today) - 1];
-		if (!photo) return null;
-		const [, author, slug] = photo;
-		return { text: `Photo by ${author} on Unsplash`, href: slug ? `https://unsplash.com/photos/${slug}` : 'https://unsplash.com' };
 	}
 
 	const searchConfigEnabled = siteConfig?.search?.enabled ?? false;
@@ -123,6 +116,9 @@
 	const theme = $derived(viewPrefs.theme || 'auto');
 	const wallpaperShown = $derived(wallpapersEnabled && theme === 'auto' && viewPrefs.wallpaperEnabled !== false);
 	const wallpaperCredit = $derived(creditFor(wallpaperSet, viewPrefs.wallpaperId, siteConfig?.wallpapers));
+	// What shows of it, at the foot (photographer) and the top (location):
+	// nothing with the photo off, or with "Show photo credit" off.
+	const shownCredit = $derived(wallpaperShown && viewPrefs.wallpaperCredit !== false ? wallpaperCredit : null);
 	$effect(() => {
 		if (!browser) return;
 		document.body.classList.remove('theme-light', 'theme-dark');
@@ -219,7 +215,7 @@
 	     corners at one inset. The clock sits at the top (from the header),
 	     with the search bar and the apps under it (from the launcher). -->
 	<div class="w-full min-h-dvh flex flex-col px-6 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top,0px))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] {viewPrefs.iconStyle === 'grayed' ? 'grayed-widgets' : ''} {wallpaperShown ? 'wallpaper-active' : ''} position-{viewPrefs.layoutPosition || 'top'}">
-		<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled}>
+		<Header lat={$prefs.lat} lon={$prefs.lon} placeName={$prefs.locationSource === 'manual' ? $prefs.locationName : ''} locationSource={$prefs.locationSource} showWeather={weatherEnabled} photoLocation={shownCredit?.location}>
 			{#snippet actions()}
 				<SettingsButton bind:open={menuOpen} onmanageapps={customizationEnabled ? () => openConfigure() : null} showAuth={authEnabled} />
 			{/snippet}
@@ -244,7 +240,7 @@
 				<Footer
 					brand={footerEnabled}
 					onOpenPrivacy={footerEnabled && privacyEnabled ? () => privacyOpen = true : null}
-					credit={wallpaperShown && viewPrefs.wallpaperCredit !== false ? wallpaperCredit : null}
+					credit={shownCredit}
 					onEdit={customizationEnabled && !editMode ? () => (editMode = true) : null}
 				/>
 			</div>

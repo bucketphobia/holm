@@ -11,7 +11,7 @@
 	// lat/lon are the user's chosen location (device or a searched place);
 	// without one, the weather pill offers to set it. placeName is set for a
 	// searched place, which needs no reverse lookup.
-	let { lat, lon, placeName = '', locationSource = null, showWeather = true, actions = null } = $props();
+	let { lat, lon, placeName = '', locationSource = null, showWeather = true, actions = null, photoLocation = null } = $props();
 
 	let weatherData = $state(null);
 	let weatherLoaded = $state(false);
@@ -68,12 +68,20 @@
 </script>
 
 <!-- Two parts in the page's column: a corner row on the page's inset
-     (the page's actions, Settings, on the right), and the hero below it:
+     (where the wallpaper was taken on the left, the page's actions, Settings,
+     on the right), and the hero below it:
      the weather and the date, the clock and a greeting, centred. Both sit above the search bar (z-30), so their menus drop
      down over it; fill mode backwards, not both, or the held fade keeps
      them backdrop roots and the weather menu's glass stops blurring the
      bar. -->
 <div class="dashboard-header corner-row relative z-30 animate-fade-in [animation-fill-mode:backwards] flex items-center gap-3 text-sm max-md:text-xs font-medium font-mono">
+	{#if photoLocation}
+		<p class="photo-location m-0 flex items-center gap-1 min-w-0 font-normal text-content-dim" title={photoLocation}>
+			<svg class="header-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+			<span class="sr-only">Photo location:</span>
+			<span class="truncate">{photoLocation}</span>
+		</p>
+	{/if}
 	<div class="flex items-center gap-4 shrink-0 ml-auto">
 		{#if actions}{@render actions()}{/if}
 	</div>
@@ -127,6 +135,8 @@
 </div>
 
 <style>
+	/* The footer credit's size. */
+	.photo-location { font-size: 0.6875rem; }
 	/* The clock takes the header's hover box (see .header-trigger), reaching
 	   past the digits by its padding. With AM/PM the padding grows on both
 	   sides, so the box covers it and the digits stay centred. */

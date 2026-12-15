@@ -331,7 +331,7 @@ update_check:
 
 ### Wallpapers
 
-`wallpapers: { enabled: true }` alone shows a built-in set of 375 Unsplash photos, one a day, with the photographer credited at the page's foot, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
+`wallpapers: { enabled: true }` alone shows a built-in set of 375 Unsplash photos, one a day, with the photographer credited at the page's foot and, when the photographer gave one, the photo's location in the top-left corner, resized through the public [wsrv.nl](https://wsrv.nl) proxy. To show your own images, or to keep Holm from calling outside services, set **either** `path` **or** `url`:
 
 ```yaml
 wallpapers:

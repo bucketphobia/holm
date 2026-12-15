@@ -18,6 +18,17 @@ function wallpaperPath(wallpaperId, { count, v, day } = {}, suffix = '') {
 	return qs ? `${path}?${qs}` : path;
 }
 
+// The built-in set's credit for the wallpaper on screen, with where the photo
+// was taken. set is wallpaperSet.js's rows; w.today is the day's pick.
+export function creditFor(set, wallpaperId, w) {
+	if (!set) return null;
+	const id = Number(wallpaperId);
+	const photo = set[(inRange(id, set.length) ? id : w?.today) - 1];
+	if (!photo) return null;
+	const [, author, slug, location] = photo;
+	return { text: `Photo by ${author} on Unsplash`, href: slug ? `https://unsplash.com/photos/${slug}` : 'https://unsplash.com', location };
+}
+
 export function getWallpaperUrl(wallpaperId, wallpapers) {
 	return wallpaperPath(wallpaperId, wallpapers);
 }
